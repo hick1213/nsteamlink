@@ -33,5 +33,21 @@ int main() {
     assert(q.front()[0] == 1); q.pop();
     assert(q.front()[0] == 2); q.pop();
     assert(q.empty());
+    // Rejected receive cannot consume the head or release its byte charge.
+    for (size_t n = 0; n < q.ByteLimit / maxMessage; ++n)
+        assert(q.push(bytes.data(), maxMessage, maxMessage));
+    nsl::SnsMessage moved;
+    const uint8_t *allocation = q.front().data();
+    assert(!q.take(maxMessage - 1, moved));
+    assert(moved.empty() && q.front().data() == allocation);
+    assert(!q.push(&a, 1, maxMessage));
+    assert(q.take(maxMessage, moved));
+    assert(moved.data() == allocation && moved == bytes);
+    assert(q.push(&a, 1, maxMessage));
+    q.clear();
+    assert(moved == bytes); // independent of queue clear/terminal cleanup
+    assert(!q.take(maxMessage, moved));
+    assert(q.push(nullptr, 0, maxMessage));
+    assert(q.take(0, moved) && moved.empty() && q.empty());
     puts("PASS SNS RX whole messages, zero lengths, FIFO and byte/count bounds");
 }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <deque>
 #include <new>
+#include <utility>
 #include <vector>
 
 namespace nsl {
@@ -32,6 +33,15 @@ public:
         size_t n = items.front().size();
         items.pop_front();
         bytes -= n;
+    }
+    // Move ownership to the single receive consumer. Insufficient output
+    // capacity must leave both the FIFO and accounting unchanged.
+    bool take(size_t capacity, SnsMessage &out) {
+        if (items.empty() || items.front().size() > capacity) return false;
+        bytes -= items.front().size();
+        out = std::move(items.front());
+        items.pop_front();
+        return true;
     }
     void clear() { items.clear(); bytes = 0; }
 };

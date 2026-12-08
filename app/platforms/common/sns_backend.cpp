@@ -637,10 +637,13 @@ template <class Sockets> static bool receive_messages(sl_sns *b, Sockets *socket
                          !b->q->rx.push(static_cast<const uint8_t *>(m->m_pData),
                                         static_cast<size_t>(m->m_cbSize), DATAGRAM_MAX)))
                         overflow = true;
-                    m->Release();
                 }
             }
             b->q->wake.notify_all();
+            // SDK release can invoke its allocator/cleanup. The queue owns
+            // independent copies now; do not hold its consumer mutex here.
+            for (int i = 0; i < count; ++i)
+                messages[i]->Release();
             return !overflow;
         });
 }
@@ -867,13 +870,15 @@ static int receive_datagram(void *ctx, uint8_t *p, size_t capacity, size_t *rece
         return -1;
     if (b->q->rx.empty())
         return 0;
-    const Message &m = b->q->rx.front();
-    if (m.size() > capacity)
+    Message m;
+    if (!b->q->rx.take(capacity, m))
         return -1;
+    // The single IHS receive worker owns this copy until the call returns.
+    // Other producers no longer wait for its payload copy or deallocation.
+    lock.unlock();
     *received = m.size();
     if (*received)
         memcpy(p, m.data(), *received);
-    b->q->rx.pop();
     return 1;
 }
 static size_t next_datagram_size(void *ctx) {
