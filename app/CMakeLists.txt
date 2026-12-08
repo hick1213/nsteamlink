@@ -61,6 +61,7 @@ if(NSL_BUILD_SNS)
     target_compile_definitions(nsl_sns PUBLIC NSL_SNS_PROBES=$<BOOL:${NSL_BUILD_TOOLS}>)
     target_compile_options(nsl_sns PRIVATE -Wall -Wextra)
     target_include_directories(nsl_sns PUBLIC platforms/common)
+    target_include_directories(nsl_sns SYSTEM PRIVATE ${MBEDTLS_INCLUDE_DIRS})
     target_link_libraries(nsl_sns PUBLIC nsl_remote GameNetworkingSockets::GameNetworkingSockets_s
         Threads::Threads)
 endif()
