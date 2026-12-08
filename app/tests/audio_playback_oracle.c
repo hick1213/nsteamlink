@@ -110,15 +110,23 @@ int main(int argc, char **argv) {
         for (int run = 0; run < 3; ++run) {
             if (run)
                 start(rate, channels);
+            stream_media_snapshot state;
+            stream_media_get_snapshot(&state);
+            assert(state.audio_active && state.audio_frames == 0);
             unsigned before = atomic_load(&callbacks);
             uint64_t deadline = SDL_GetTicks64() + 3000;
             for (int n = 0; n < 300 && atomic_load(&callbacks) < before + 3; ++n) {
                 push(480, channels, n * 480, "wave", pcm);
+                stream_media_get_snapshot(&state);
+                assert(state.audio_active && state.audio_frames == (uint32_t)n + 1);
+                assert(state.audio_decoded_samples == ((uint64_t)n + 1) * 480);
                 SDL_Delay(2);
                 assert(SDL_GetTicks64() < deadline);
             }
             assert(atomic_load(&callbacks) >= before + 3);
             stream_media_audio_stop(NULL); /* Decoder stop retains the device. */
+            stream_media_get_snapshot(&state);
+            assert(!state.audio_active && state.audio_codec == IHS_StreamAudioCodecNone);
             unsigned tail = atomic_load(&callbacks);
             deadline = SDL_GetTicks64() + 3000;
             while (atomic_load(&callbacks) < tail + 3) {
@@ -128,6 +136,8 @@ int main(int argc, char **argv) {
             if (run == 1)
                 continue; /* Next prepare must join this retained callback before reuse. */
             stream_media_audio_close(NULL); /* Player close joins before ring free. */
+            stream_media_get_snapshot(&state);
+            assert(!state.audio_active && state.audio_queued_bytes == 0);
             unsigned stopped = atomic_load(&callbacks);
             SDL_Delay(25);
             assert(atomic_load(&callbacks) == stopped);

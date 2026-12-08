@@ -258,7 +258,6 @@ static struct {
 } remote_touches[8];
 static void audio_stop_locked(void);
 static void audio_decoder_stop_locked(void);
-static void update_audio_snapshot(void);
 
 static bool open_hid_controller(void);
 static void close_hid_controller(void);
@@ -431,45 +430,6 @@ static void audio_stop_locked(void) {
     sl_audio_jitter_destroy(&audio_jitter);
     audio_frequency = 0;
     audio_channels = 0;
-}
-
-static void update_audio_snapshot(void) {
-    bool active;
-    uint32_t queued;
-    uint32_t frames;
-    uint64_t bytes;
-    uint64_t samples;
-    uint32_t drops;
-    uint32_t errors;
-    int codec;
-    int channels;
-    int frequency;
-
-    pthread_mutex_lock(&audio_lock);
-    active = audio_active;
-    queued = audio_queued_bytes_locked();
-    frames = audio_frames_total;
-    bytes = audio_bytes_total;
-    samples = audio_decoded_samples_total;
-    drops = audio_queue_drops_total;
-    errors = audio_decode_errors_total;
-    codec = (int)audio_codec;
-    channels = audio_decode_channels;
-    frequency = audio_decode_frequency;
-    pthread_mutex_unlock(&audio_lock);
-
-    pthread_mutex_lock(&state_lock);
-    snapshot.audio_active = active;
-    snapshot.audio_queued_bytes = queued;
-    snapshot.audio_frames = frames;
-    snapshot.audio_bytes = bytes;
-    snapshot.audio_decoded_samples = samples;
-    snapshot.audio_queue_drops = drops;
-    snapshot.audio_decode_errors = errors;
-    snapshot.audio_codec = codec;
-    snapshot.audio_channels = channels;
-    snapshot.audio_frequency = frequency;
-    pthread_mutex_unlock(&state_lock);
 }
 
 #if NSL_DIAGNOSTICS
@@ -1382,7 +1342,6 @@ int stream_media_audio_prepare(IHS_Session *session, const IHS_StreamAudioConfig
         /* Original BOpenAudio retains the new jitter even on SDL open failure. */
         sl_audio_init();
         pthread_mutex_unlock(&audio_lock);
-        update_audio_snapshot();
         media_set_error("SDL audio device open/format failed: %s", SDL_GetError());
         return -1;
     }
@@ -1396,7 +1355,6 @@ int stream_media_audio_prepare(IHS_Session *session, const IHS_StreamAudioConfig
     audio_decode_errors_total = 0;
     SDL_PauseAudioDevice(audio_device, 0);
     pthread_mutex_unlock(&audio_lock);
-    update_audio_snapshot();
     return 0;
 }
 
@@ -1445,7 +1403,6 @@ int stream_media_audio_start_decoder(IHS_Session *session, const IHS_StreamAudio
     }
     audio_active = true;
     pthread_mutex_unlock(&audio_lock);
-    update_audio_snapshot();
     return 0;
 }
 
@@ -1555,7 +1512,6 @@ int stream_media_audio_submit_frame(IHS_Session *session, const IHS_StreamAudioF
     if (error[0] != '\0') {
         media_set_error("%s", error);
     }
-    update_audio_snapshot();
     return ret;
 }
 
@@ -1569,7 +1525,6 @@ void stream_media_audio_stop(IHS_Session *session) {
     bool had_decoder = audio_active;
     audio_decoder_stop_locked();
     pthread_mutex_unlock(&audio_lock);
-    update_audio_snapshot();
     if (had_decoder)
         media_logf("audio decoder stopped; player retained");
 }
@@ -1582,7 +1537,6 @@ void stream_media_audio_close(IHS_Session *session) {
     if (!audio_shutting_down && sdl_ready)
         sl_audio_init();
     pthread_mutex_unlock(&audio_lock);
-    update_audio_snapshot();
     if (had_device || had_jitter)
         media_logf("audio player closed: device_joined=%d jitter_freed=%d", had_device, had_jitter);
 }
@@ -1858,6 +1812,9 @@ void stream_media_get_snapshot(stream_media_snapshot *out) {
     if (out == NULL) {
         return;
     }
+    /* All audio snapshot readers enter here. Sample the authoritative audio
+     * state on demand instead of reacquiring audio/jitter/state locks on each
+     * packet and publishing a redundant (potentially older) cached copy. */
     bool audio_snap_active;
     uint32_t audio_snap_queued;
     uint32_t audio_snap_frames;
