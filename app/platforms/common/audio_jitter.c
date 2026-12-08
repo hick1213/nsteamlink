@@ -7,7 +7,11 @@ static int minimum(int a, int b) {
     return a < b ? a : b;
 }
 static int wrap(int n) {
-    return (n + SL_AUDIO_JITTER_CAPACITY) % SL_AUDIO_JITTER_CAPACITY;
+    /* Large backwards adjustments can exceed one revolution. Signed % after
+     * adding the capacity once is not a valid index for those distances. */
+    _Static_assert((SL_AUDIO_JITTER_CAPACITY & (SL_AUDIO_JITTER_CAPACITY - 1)) == 0,
+                   "audio ring capacity must be a power of two");
+    return (int)((unsigned)n & (SL_AUDIO_JITTER_CAPACITY - 1u));
 }
 int sl_audio_jitter_queued(const sl_audio_jitter *j) {
     return wrap(j->write - j->read);
@@ -88,6 +92,19 @@ static int search(const sl_audio_jitter *j, int start, int direction, int limit)
     return endpoint(j, start, direction * limit);
 }
 
+/* Unblended PCM can always be copied as at most two contiguous spans. Keep
+ * the exact write position and avoid per-frame work after overrun recovery. */
+static void copy_input(sl_audio_jitter *j, const float *input, int frames) {
+    int first = minimum(frames, SL_AUDIO_JITTER_CAPACITY - j->write);
+    if (first > 0)
+        memcpy(j->ring + j->write * j->channels, input,
+               (size_t)first * j->channels * sizeof(float));
+    if (frames > first)
+        memcpy(j->ring, input + first * j->channels,
+               (size_t)(frames - first) * j->channels * sizeof(float));
+    j->write = wrap(j->write + frames);
+}
+
 int sl_audio_jitter_push(sl_audio_jitter *j, const float *input, int count) {
     int free_frames = SL_AUDIO_JITTER_CAPACITY - sl_audio_jitter_queued(j) - 1;
     int blend = 0;
@@ -104,27 +121,19 @@ int sl_audio_jitter_push(sl_audio_jitter *j, const float *input, int count) {
         }
     }
     int accepted = minimum(free_frames, count);
-    if (blend <= 0) {
-        int first = minimum(accepted, SL_AUDIO_JITTER_CAPACITY - j->write);
-        if (first > 0)
-            memcpy(j->ring + j->write * j->channels, input,
-                   (size_t)first * j->channels * sizeof(float));
-        if (accepted > first)
-            memcpy(j->ring, input + first * j->channels,
-                   (size_t)(accepted - first) * j->channels * sizeof(float));
-        j->write = wrap(j->write + accepted);
-    } else {
-        for (int n = 0; n < accepted; ++n) {
+    if (blend <= 0)
+        copy_input(j, input, accepted);
+    else {
+        int blended = minimum(accepted, blend);
+        for (int n = 0; n < blended; ++n) {
             float *dest = j->ring + j->write * j->channels;
-            if (n < blend) {
-                float w = weight(j, (float)n / (float)(blend - 1));
-                for (int ch = 0; ch < j->channels; ++ch)
-                    dest[ch] = fmaf(1.0f - w, dest[ch], w * input[n * j->channels + ch]);
-            } else {
-                memcpy(dest, input + n * j->channels, (size_t)j->channels * sizeof(float));
-            }
+            float w = weight(j, (float)n / (float)(blend - 1));
+            for (int ch = 0; ch < j->channels; ++ch)
+                dest[ch] = fmaf(1.0f - w, dest[ch], w * input[n * j->channels + ch]);
             j->write = wrap(j->write + 1);
         }
+        if (accepted > blended)
+            copy_input(j, input + blended * j->channels, accepted - blended);
     }
     if (blend > 0) {
         j->interval = j->adjustment = 0;
@@ -184,6 +193,10 @@ static void update_stats(sl_audio_jitter *j, int requested, int remaining) {
 }
 
 int sl_audio_jitter_pop(sl_audio_jitter *j, float *output, int requested) {
+    /* The device adapter only admits callbacks up to the ring capacity.
+     * Reject larger local requests before computing crossfade distances. */
+    if (requested < 0 || requested > SL_AUDIO_JITTER_CAPACITY)
+        return 0;
     int queued = sl_audio_jitter_queued(j);
     if (j->priming && j->fade_step == 0.0f) {
         if (queued < j->params[0]) {

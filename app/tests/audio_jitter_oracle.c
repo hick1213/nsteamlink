@@ -24,7 +24,7 @@ static void digest(const void *data, size_t size) {
         printf("%02x", out[i]);
     putchar('"');
 }
-static void signal(float *out, int count, int channels, int offset, const char *kind) {
+static void fixture_signal(float *out, int count, int channels, int offset, const char *kind) {
     for (int n = 0; n < count; ++n)
         for (int ch = 0; ch < channels; ++ch) {
             float value;
@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
         size_t size = (size_t)count * j.channels * sizeof(float);
         int result;
         if (!strcmp(op, "push")) {
-            signal(input, count, j.channels, offset, kind);
+            fixture_signal(input, count, j.channels, offset, kind);
             result = sl_audio_jitter_push(&j, input, count);
             size = 0;
         } else {

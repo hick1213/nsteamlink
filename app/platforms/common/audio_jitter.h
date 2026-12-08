@@ -27,4 +27,6 @@ bool sl_audio_jitter_init(sl_audio_jitter *, int frequency, int channels);
 void sl_audio_jitter_destroy(sl_audio_jitter *);
 int sl_audio_jitter_queued(const sl_audio_jitter *);
 int sl_audio_jitter_push(sl_audio_jitter *, const float *, int frames);
+/* The local output request must be in [0, SL_AUDIO_JITTER_CAPACITY]; larger
+ * or negative requests return zero without changing the jitter state. */
 int sl_audio_jitter_pop(sl_audio_jitter *, float *, int frames);
