@@ -18,6 +18,7 @@ static int controllers = 1;
 static Result init_error;
 static HidNpadIdType destination;
 static unsigned initializes;
+static unsigned style_queries;
 static pthread_mutex_t capture_lock = PTHREAD_MUTEX_INITIALIZER;
 static HidVibrationValue last[2];
 static unsigned last_count;
@@ -27,7 +28,7 @@ SDL_JoystickID SDL_JoystickInstanceID(SDL_Joystick *j) { return (int)(uintptr_t)
 SDL_Joystick *SDL_JoystickFromInstanceID(SDL_JoystickID id) {
     return connected && id >= 0 && id < controllers ? (SDL_Joystick *)(uintptr_t)(id + 1) : NULL;
 }
-u32 hidGetNpadStyleSet(HidNpadIdType id) { return styles[id]; }
+u32 hidGetNpadStyleSet(HidNpadIdType id) { ++style_queries; return styles[id]; }
 Result hidInitializeVibrationDevices(HidVibrationDeviceHandle *h, int n, HidNpadIdType id,
                                      HidNpadStyleTag style) {
     (void)style;
@@ -98,12 +99,16 @@ int main(void) {
     assert(!sl_rumble_supports_native_haptics(0, NULL));
     assert(sl_rumble_init());
     styles[32] = HidNpadStyleTag_NpadHandheld;
+    style_queries = 0;
     sl_rumble_refresh_capabilities();
+    assert(style_queries == 1); /* one connected handheld, no duplicate lookup */
     assert(sl_rumble_supports_native_haptics(0, NULL));
     assert(!sl_rumble_supports_native_haptics(-1, NULL));
     assert(!sl_rumble_supports_native_haptics(1, NULL));
     connected = false;
+    style_queries = 0;
     sl_rumble_refresh_capabilities();
+    assert(style_queries == 0);
     assert(!sl_rumble_supports_native_haptics(0, NULL));
     connected = true;
     styles[32] = 0;
@@ -141,13 +146,18 @@ int main(void) {
     pause_ms(20);
     assert(snapshot().sends == before + 1);
     connected = false;
+    style_queries = 0;
     sl_rumble_tick(true);
+    assert(style_queries == 0); /* still invalidates the active motor binding */
     await_sends(before + 2);
     connected = true;
 
     /* Dock transition, then an actual three-sample effect on the worker. */
     styles[32] = 0;
     styles[0] = HidNpadStyleTag_NpadFullKey;
+    style_queries = 0;
+    sl_rumble_tick(true);
+    assert(style_queries == 2); /* one handheld check and one docked controller */
     uint8_t pulse[69] = {13, 10, 0, 0, 0, 0x10, 0,
         0, 1, 0x40, 0x40, 0, 0, 5, 0xc0};
     before = snapshot().sends;

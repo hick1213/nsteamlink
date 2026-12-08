@@ -319,8 +319,13 @@ void sl_rumble_shutdown(void) {
 
 static u32 location(int index, HidNpadIdType *id) {
     *id = (HidNpadIdType)(HidNpadIdType_No1 + index);
-    if (index == 0 && (hidGetNpadStyleSet(HidNpadIdType_Handheld) & HidNpadStyleTag_NpadHandheld))
-        *id = HidNpadIdType_Handheld;
+    if (index == 0) {
+        u32 handheld = hidGetNpadStyleSet(HidNpadIdType_Handheld);
+        if (handheld & HidNpadStyleTag_NpadHandheld) {
+            *id = HidNpadIdType_Handheld;
+            return handheld;
+        }
+    }
     return hidGetNpadStyleSet(*id);
 }
 static unsigned actuator_count(u32 style) {
@@ -328,15 +333,31 @@ static unsigned actuator_count(u32 style) {
                     HidNpadStyleTag_NpadFullKey) ? 2 :
         style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight) ? 1 : 0;
 }
-void sl_rumble_refresh_capabilities(void) {
+typedef struct controller_observation {
+    HidNpadIdType id;
+    u32 style;
+    bool connected;
+} controller_observation;
+
+/* Sample SDL/libnx only on their owner. Disconnected slots cannot advertise
+ * native haptics or retain a binding, so they need no HID style query. */
+static void observe_controllers(controller_observation observed[8]) {
     for (unsigned i = 0; i < 8; ++i) {
-        HidNpadIdType id;
-        u32 style = location((int)i, &id);
-        bool connected = SDL_JoystickFromInstanceID((int)i) != NULL;
-        pthread_mutex_lock(&lock);
-        native_supported[i] = stats.worker_running && connected && actuator_count(style) != 0;
-        pthread_mutex_unlock(&lock);
+        observed[i] = (controller_observation){0};
+        if (SDL_JoystickFromInstanceID((int)i)) {
+            observed[i].connected = true;
+            observed[i].style = location((int)i, &observed[i].id);
+        }
     }
+}
+void sl_rumble_refresh_capabilities(void) {
+    controller_observation observed[8];
+    observe_controllers(observed);
+    pthread_mutex_lock(&lock);
+    for (unsigned i = 0; i < 8; ++i)
+        native_supported[i] = stats.worker_running && observed[i].connected &&
+                              actuator_count(observed[i].style) != 0;
+    pthread_mutex_unlock(&lock);
 }
 bool sl_rumble_supports_native_haptics(int32_t index, void *context) {
     (void)context;
@@ -478,22 +499,25 @@ int __wrap_SDL_GameControllerRumble(SDL_GameController *controller, Uint16 low, 
 void sl_rumble_tick(bool active) {
     if (!initialized)
         return;
+    controller_observation observed[8];
+    observe_controllers(observed);
+    bool changed = false;
+    pthread_mutex_lock(&lock);
     for (unsigned i = 0; i < 8; ++i) {
-        HidNpadIdType id;
-        u32 style = location((int)i, &id);
-        bool connected = SDL_JoystickFromInstanceID((int)i) != NULL;
-        pthread_mutex_lock(&lock);
-        native_supported[i] = stats.worker_running && connected && actuator_count(style) != 0;
+        const controller_observation *o = &observed[i];
+        native_supported[i] = stats.worker_running && o->connected && actuator_count(o->style) != 0;
         slot *s = &slots[i];
-        if (s->target.count && (!active || !connected || s->target.id != id ||
-                               s->target.style != style)) {
+        if (s->target.count && (!active || !o->connected || s->target.id != o->id ||
+                               s->target.style != o->style)) {
             sl_haptic_stop(&s->stream, now_ns());
             s->target.count = 0;
             ++s->target.generation;
-            pthread_cond_signal(&wake);
+            changed = true;
         }
-        pthread_mutex_unlock(&lock);
     }
+    if (changed)
+        pthread_cond_signal(&wake);
+    pthread_mutex_unlock(&lock);
 }
 void sl_rumble_get_snapshot(sl_rumble_snapshot *out) {
     pthread_mutex_lock(&lock);
