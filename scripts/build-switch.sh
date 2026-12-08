@@ -3,6 +3,7 @@
 # 依赖：DEVKITPRO 指向 devkitPro 安装目录（本机 /opt/devkitpro）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/build-jobs.sh"
 export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"
 BUILD_TYPE="${NSL_BUILD_TYPE:-Release}"
 BUILD_DIR="${NSL_BUILD_DIR:-$ROOT/build/switch}"
@@ -14,9 +15,9 @@ cmake -S "$ROOT" -B "$BUILD_DIR" \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
     -DCMAKE_BUILD_TYPE="$BUILD_TYPE" "$@"
 if [[ -n "${NSL_BUILD_TARGET:-}" ]]; then
-    cmake --build "$BUILD_DIR" --target "$NSL_BUILD_TARGET" -j"$(nproc)"
+    cmake --build "$BUILD_DIR" --target "$NSL_BUILD_TARGET" -j"$NSL_BUILD_JOBS"
 else
-    cmake --build "$BUILD_DIR" -j"$(nproc)"
+    cmake --build "$BUILD_DIR" -j"$NSL_BUILD_JOBS"
 fi
 
 NROS=(
@@ -29,5 +30,5 @@ for NRO in "${NROS[@]}"; do
         echo "== 产物: $NRO =="
     fi
 done
-echo "   真机部署: nxlink -a 10.10.10.17 -p nsteamlink/nsteamlink.nro $BUILD_DIR/app/nsteamlink.nro"
+echo "   真机部署: make switch-deploy SWITCH_IP=<confirmed-address>"
 echo "   相册 Applet 模式可先安装 HOME 入口；串流请从 HOME 入口或全内存 hbmenu 启动"

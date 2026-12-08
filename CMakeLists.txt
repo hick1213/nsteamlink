@@ -21,6 +21,13 @@ else()
 endif()
 message(STATUS "nsteamlink target platform: ${NSL_PLATFORM}")
 
+# Optional target-only dependencies built into a project-owned prefix. The
+# devkitPro pkg-config wrapper intentionally ignores PKG_CONFIG_PATH, so a
+# regular CMAKE_PREFIX_PATH alone cannot expose local portlibs to ihslib.
+if(NSL_PLATFORM STREQUAL "switch")
+    include(cmake/LocalSwitchPortlibs.cmake)
+endif()
+
 option(NSL_ADAPTIVE_PACING "Enable legacy publication estimator metrics on deko (official timestamp gate is unconditional)" ON)
 option(NSL_DIAGNOSTICS "Compile advanced diagnostics, UDP console and log collection" OFF)
 option(NSL_DEFAULT_DUALSENSE "Default to DualSense remote identity on Switch" OFF)
@@ -57,6 +64,12 @@ if(NSL_BUILD_SNS)
         endif()
         find_program(NSL_HOST_PROTOC NAMES protoc
             HINTS "${CMAKE_SOURCE_DIR}/build/deps/sns-host/bin" NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+        execute_process(COMMAND "${NSL_HOST_PROTOC}" --version
+            RESULT_VARIABLE NSL_PROTOC_STATUS OUTPUT_VARIABLE NSL_PROTOC_VERSION
+            OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(NOT NSL_PROTOC_STATUS EQUAL 0 OR NOT NSL_PROTOC_VERSION STREQUAL "libprotoc 3.21.12")
+            message(FATAL_ERROR "Switch SNS requires host protoc 3.21.12; run scripts/setup-sns-deps.sh")
+        endif()
         set(Protobuf_PROTOC_EXECUTABLE "${NSL_HOST_PROTOC}" CACHE FILEPATH "Host SNS protoc" FORCE)
     endif()
     set(BUILD_STATIC_LIB ON CACHE BOOL "" FORCE)

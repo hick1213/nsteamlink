@@ -29,6 +29,14 @@ v21.12（`f0dc78d7e6e331b8c6bb2d5283e06aa26883ca7c`，BSD-3）。
 `sns-switch` prefix，同时选择或构建版本一致的 host protoc，不修改系统 portlibs。
 它不替代原有 C protobuf/IHS 会话。
 
+本地构建可通过 `NSL_BUILD_JOBS=1`（或 `CMAKE_BUILD_PARALLEL_LEVEL`）限制依赖、
+客户端及部署入口的并行编译数。`NSL_HOST_PROTOC=/absolute/path/to/protoc` 可指定
+已安装的 host 3.21.12 编译器；版本不一致会拒绝配置。
+额外的 Switch 静态库可安装到独立 prefix，并使用新的构建目录配置
+`-DNSL_SWITCH_PORTLIBS_PREFIX=/absolute/target/prefix`。该 prefix 需要包含
+`include` 和 `lib/pkgconfig`，只允许目标平台库；切换 prefix 时应使用新的构建目录，
+避免复用已缓存的系统库或 host 库。默认 CI/全局 portlibs 路径不变。
+
 官方 SDK submodule 保持原样；`cmake/prepare-gns.py` 检查固定 pin 和源码清洁状态，
 在每个构建目录复制源码并按顺序应用 `patches/GameNetworkingSockets/*.patch`，禁止 fuzz。
 补丁只提供私有 transport hooks、mbedTLS 构建接入和 libnx POSIX 适配；relay 实现在

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Only target packages: never accept a host/Homebrew pkg-config search path.
+unset PKG_CONFIG_DIR PKG_CONFIG_PATH PKG_CONFIG_SYSROOT_DIR
+export PKG_CONFIG_LIBDIR='@NSL_TARGET_PC_DIRS@'
+exec '@NSL_HOST_PKG_CONFIG_QUOTED@' --static "$@"

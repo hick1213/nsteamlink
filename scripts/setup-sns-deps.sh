@@ -3,6 +3,7 @@
 # as the target runtime. The compiler is host-runnable and version-matched.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/build-jobs.sh"
 export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"
 NSL_SNS_DEPS="$ROOT/build/deps"
 NSL_PROTO_SOURCE="$NSL_SNS_DEPS/protobuf-cpp"
@@ -22,11 +23,20 @@ for NSL_PROTO_PATCH in "$ROOT"/third_party/patches/protobuf/*.patch; do
         git -C "$NSL_PROTO_SOURCE" apply "$NSL_PROTO_PATCH"
     fi
 done
-NSL_PROTO_COMPILER="$(command -v protoc || true)"
+NSL_PROTO_COMPILER="${NSL_HOST_PROTOC:-}"
+if [ -z "$NSL_PROTO_COMPILER" ]; then
+    NSL_PROTO_COMPILER="$NSL_SNS_DEPS/sns-host/bin/protoc"
+    if [ ! -x "$NSL_PROTO_COMPILER" ] || [ "$("$NSL_PROTO_COMPILER" --version)" != 'libprotoc 3.21.12' ]; then
+        NSL_PROTO_COMPILER="$(command -v protoc || true)"
+    fi
+elif [ ! -x "$NSL_PROTO_COMPILER" ] || [ "$("$NSL_PROTO_COMPILER" --version)" != 'libprotoc 3.21.12' ]; then
+    echo 'NSL_HOST_PROTOC must point to an executable protoc 3.21.12' >&2
+    exit 2
+fi
 if [ -z "$NSL_PROTO_COMPILER" ] || [ "$("$NSL_PROTO_COMPILER" --version)" != 'libprotoc 3.21.12' ]; then
     cmake -S "$NSL_PROTO_SOURCE/cmake" -B "$NSL_SNS_DEPS/protobuf-cpp-host" \
         -DCMAKE_BUILD_TYPE=Release -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_WITH_ZLIB=OFF
-    cmake --build "$NSL_SNS_DEPS/protobuf-cpp-host" --target protoc -j"$(nproc)"
+    cmake --build "$NSL_SNS_DEPS/protobuf-cpp-host" --target protoc -j"$NSL_BUILD_JOBS"
     NSL_PROTO_COMPILER="$NSL_SNS_DEPS/protobuf-cpp-host/protoc"
 fi
 mkdir -p "$NSL_SNS_DEPS/sns-host/bin"
@@ -37,5 +47,5 @@ cmake -S "$NSL_PROTO_SOURCE/cmake" -B "$NSL_SNS_DEPS/protobuf-cpp-switch" \
     -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_PROTOC_BINARIES=OFF -Dprotobuf_BUILD_LIBPROTOC=OFF \
     -Dprotobuf_WITH_ZLIB=OFF -Dprotobuf_DISABLE_RTTI=ON \
     -DCMAKE_INSTALL_PREFIX="$NSL_SNS_DEPS/sns-switch"
-cmake --build "$NSL_SNS_DEPS/protobuf-cpp-switch" -j"$(nproc)"
+cmake --build "$NSL_SNS_DEPS/protobuf-cpp-switch" -j"$NSL_BUILD_JOBS"
 cmake --install "$NSL_SNS_DEPS/protobuf-cpp-switch"

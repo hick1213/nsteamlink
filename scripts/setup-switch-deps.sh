@@ -2,6 +2,7 @@
 # Run inside devkitpro/devkita64, or with a preinstalled devkitPro SDK.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/build-jobs.sh"
 export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"
 DEPS="$ROOT/build/deps"
 mkdir -p "$DEPS"
@@ -22,11 +23,11 @@ cmake -S "$ROOT/cmake/deps/protobuf-c" -B "$DEPS/protobuf-build" \
     -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
     -DCMAKE_BUILD_TYPE=Release -DPROTOBUF_SOURCE="$DEPS/protobuf-c" \
     -DCMAKE_INSTALL_PREFIX="$DEVKITPRO/portlibs/switch"
-cmake --build "$DEPS/protobuf-build" -j"$(nproc)"
+cmake --build "$DEPS/protobuf-build" -j"$NSL_BUILD_JOBS"
 cmake --install "$DEPS/protobuf-build"
 "$ROOT/scripts/setup-sns-deps.sh"
 dkp-pacman -Q > "$DEPS/devkitpro-packages.txt"
 checkout https://github.com/dragonflylee/hacBrewPack.git 745b16ecfc9ce055743067d200572204cb2aac6c "$DEPS/hacBrewPack"
 cp "$DEPS/hacBrewPack/config.mk.template" "$DEPS/hacBrewPack/config.mk"
-make -C "$DEPS/hacBrewPack" -j"$(nproc)"
+make -C "$DEPS/hacBrewPack" -j"$NSL_BUILD_JOBS"
 printf 'hacBrewPack: %s\n' "$DEPS/hacBrewPack/hacbrewpack"

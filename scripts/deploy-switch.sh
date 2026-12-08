@@ -2,6 +2,7 @@
 # One build/package/deploy transaction. Never accept a caller-picked NRO.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/build-jobs.sh"
 BUILD_DIR="${NSL_BUILD_DIR:-$ROOT/build/switch}"
 ARTIFACT_ROOT="${NSL_DEPLOY_DIR:-$ROOT/build/switch-deploy}"
 ADDRESS=""
@@ -15,7 +16,7 @@ while (($#)); do
 done
 [[ -n "$ADDRESS" ]] || { echo 'Device address is required.' >&2; exit 2; }
 [[ -f "$BUILD_DIR/CMakeCache.txt" ]] || { echo 'Configure the Switch build with make switch or make switch-diag first.' >&2; exit 2; }
-cmake --build "$BUILD_DIR" --target nsteamlink_nro -j"$(nproc)"
+cmake --build "$BUILD_DIR" --target nsteamlink_nro -j"$NSL_BUILD_JOBS"
 mkdir -p "$ARTIFACT_ROOT"
 RUN_DIR="$(mktemp -d "$ARTIFACT_ROOT/run-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
 python3 - "$BUILD_DIR" "$RUN_DIR" "$ADDRESS" "$ROOT" <<'PY'
