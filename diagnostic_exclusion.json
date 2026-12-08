@@ -1,0 +1,480 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "scope": "diagnostic exclusion; not general network safety",
+  "configuration": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "NSL_DIAGNOSTICS": "OFF",
+    "NSL_BUILD_TOOLS": "OFF",
+    "NSL_TEST_FORCE_1080": "OFF",
+    "IHSLIB_DIAGNOSTICS": "OFF"
+  },
+  "product_units": [
+    {
+      "source": "app/platforms/common/sdr_wire.c",
+      "source_sha256": "061e44aa6e81f5c8b40c66487e7e612c2014d40c560e0e4c7e83eaa9d23e55ab",
+      "object": "app/CMakeFiles/nsl_sdr_core.dir/platforms/common/sdr_wire.o",
+      "object_sha256": "02fb024e3cb684f7ab52805c00168db73ddf5b35f4d8cc52135df1f2e193ab60"
+    },
+    {
+      "source": "app/platforms/common/sdr_config.c",
+      "source_sha256": "acedb1cb0f29babbeaf1b0a39ebbf417f1430899db6bdc962f850f84b637b274",
+      "object": "app/CMakeFiles/nsl_sdr_core.dir/platforms/common/sdr_config.o",
+      "object_sha256": "eff35cdda5d61c95de4925963695149be278000b35c061646a05c66115ea4ed6"
+    },
+    {
+      "source": "app/platforms/common/sdr_policy.c",
+      "source_sha256": "c66dbf19b008dda719334da5dfd2b98c84f442fee6027e04da5e5ca4ba76639b",
+      "object": "app/CMakeFiles/nsl_sdr_core.dir/platforms/common/sdr_policy.o",
+      "object_sha256": "8be60b7a77350b543015812e2699948746728dea53bbdd60ce953dd23abaa1eb"
+    },
+    {
+      "source": "app/platforms/common/host_addresses.cpp",
+      "source_sha256": "aea6fe495c433186444cb9afd632250369233edb85031b9b73eafaaa5d35f218",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/host_addresses.o",
+      "object_sha256": "6431a410fd182f226f35c10dfba926d9046a83c40ed9391aff4a96129a8f1235"
+    },
+    {
+      "source": "app/platforms/common/host_accounts.c",
+      "source_sha256": "9a3036547a7594eed1f83282b8ad41a1311f9db6d5117b5579bf090ad8548095",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/host_accounts.o",
+      "object_sha256": "a83a8082f97b8dca51573753b701f68465106db7b6ed531d01b287e4ac1c0490"
+    },
+    {
+      "source": "app/platforms/common/host_directory.c",
+      "source_sha256": "c1321e6a4b2037076a2bc797f146654f140258aa4c0213dc82bef7ce595f4668",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/host_directory.o",
+      "object_sha256": "238c78fe4a69a2ff444e14ed68b006214a490d25b41e48533905e49279d1a746"
+    },
+    {
+      "source": "app/platforms/common/remote_wire.c",
+      "source_sha256": "6faba19b7162b2bc7fdad48cada709331cef2129639f0ec560667e49bee44f79",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/remote_wire.o",
+      "object_sha256": "6d83b9b01d5b4165bdd3d6c7a3ca1246ce7a48831c92b128c73e8e2c10e4ea7a"
+    },
+    {
+      "source": "app/platforms/common/remote_protocol.c",
+      "source_sha256": "4aa17eb56e606c5cd2124bc30dedccd5cdf6336c700a25aaf046d73466554b1c",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/remote_protocol.o",
+      "object_sha256": "571405b8b6933975b1ad144b33c8a3f1fae706652e776bc3806819bb21352d09"
+    },
+    {
+      "source": "app/platforms/common/remote_connection.c",
+      "source_sha256": "853e4dec26327682fd5d93f27a05f190b3913c322d892fbf8f80511b533cc3ed",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/remote_connection.o",
+      "object_sha256": "e4af1688aab238632cc0b9126c3273c5f6a5afe7446d9352f51834d8c47d3d7e"
+    },
+    {
+      "source": "app/platforms/common/stream_bridge.c",
+      "source_sha256": "7ed90a0d3a546fc2de7a73dfa8782f91881beada181490d94b8a38564053b1a5",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/stream_bridge.o",
+      "object_sha256": "379848574d7a66212e206e4c739d6dd4ee198611f4a335c616b7cae40c73da32"
+    },
+    {
+      "source": "app/platforms/common/http_route.c",
+      "source_sha256": "a81963e3bf36493485a27a2e634c93df710855e429ccb3788fa30bd518773903",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/http_route.o",
+      "object_sha256": "146a8936c6608d7ef5a7b35adf70a5893daa072c33aa9465e5092c1a8a50e8d6"
+    },
+    {
+      "source": "app/platforms/common/http_bootstrap.c",
+      "source_sha256": "225ae6177a9a8ba2d17019f229831276425ed7ea8c56f363d18a9ee3f031d675",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/http_bootstrap.o",
+      "object_sha256": "3b5664d5d20ecaedd91fadfad08850416c36bb337b758cab6583df70b27e972c"
+    },
+    {
+      "source": "app/platforms/common/file_replace.c",
+      "source_sha256": "58fa6e67a3622c4bf1046c480e624b76eb8473c119271a743cb6430b0e0ab0ea",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/file_replace.o",
+      "object_sha256": "87474dccff23560c661184621b9f9984ac0b738da33be13f388fe406fc06ea40"
+    },
+    {
+      "source": "app/platforms/common/dns_refresh.c",
+      "source_sha256": "d485410ff4ca5bb5e1a764a0d273d9985849656f7f366d3bb54c0aaddcef0ad1",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/dns_refresh.o",
+      "object_sha256": "914f5598a8839d2f083dd0d6398c5bf33dfe82faf7419ef814d00f6c0b3f785e"
+    },
+    {
+      "source": "app/platforms/common/dns_config.c",
+      "source_sha256": "a004f95611e129227865844f175f71a20a7aa49101d6bd6a7162aa9b8617ca1b",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/dns_config.o",
+      "object_sha256": "a3ec38846852996fe712f342015c5edb5047b6e49838311fb13a68951b4e6cc4"
+    },
+    {
+      "source": "app/platforms/common/dns_policy.c",
+      "source_sha256": "7c8997fe0cabae2dd3398af7085abf4430d64bac55af8a64aa90a1b8ef8daae2",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/dns_policy.o",
+      "object_sha256": "8b458527e109089d39cf0ac4b6f0a48af805883012c671744336a21bd0bb22f3"
+    },
+    {
+      "source": "app/platforms/common/dns_policy_wrap.c",
+      "source_sha256": "3a96c24b6faec559a742966df1db5e1122544a93b544702e717fd22b1c9ea828",
+      "object": "app/CMakeFiles/nsl_remote.dir/platforms/common/dns_policy_wrap.o",
+      "object_sha256": "0a9065d7d578e79a13a90a43d72d0b410661b12219901cc32df57620837063ce"
+    },
+    {
+      "source": "app/platforms/common/sns_backend.cpp",
+      "source_sha256": "b0a70de09a133bf3bcab90577faa1671b57ce16e8eb68116049779a6c3fb49ab",
+      "object": "app/CMakeFiles/nsl_sns.dir/platforms/common/sns_backend.o",
+      "object_sha256": "f28ccaffe6d3c25586099f9a76dd9d1fb55911d4f0a8c5e8107090b7eac60ec6"
+    },
+    {
+      "source": "app/platforms/common/sns_config_cache.c",
+      "source_sha256": "c51de6bf65de5ae3f45685bbe6c21e1ebd22bbd7a8f08f1db69710c49f6b2bc0",
+      "object": "app/CMakeFiles/nsl_sns.dir/platforms/common/sns_config_cache.o",
+      "object_sha256": "05713a2879ed18dbed65819f4f2967dd99753b7daedf3e973340dd74c29118ee"
+    },
+    {
+      "source": "app/platforms/common/frame_lifetime.c",
+      "source_sha256": "4f94f0eb1f92783ba3abbe706cf635ea6385354b9a042b4e3d3c269e42822a92",
+      "object": "app/CMakeFiles/nsl_video_contracts.dir/platforms/common/frame_lifetime.o",
+      "object_sha256": "ee4f2856aa1dd513f50ae83a65073a3d8c7801c9d4f113388ec6f0f188c21c95"
+    },
+    {
+      "source": "app/platforms/common/app_lifecycle.c",
+      "source_sha256": "e2b5709b1777b638a164fb18ef256546f8a89faa161e696e02ae4f116ab923fb",
+      "object": "app/CMakeFiles/nsl_video_contracts.dir/platforms/common/app_lifecycle.o",
+      "object_sha256": "3ed2951285054975b0cc889d0ba475a4c8c7123db0f187eef74bc64ac7d8e2f8"
+    },
+    {
+      "source": "app/platforms/common/video_pipeline.c",
+      "source_sha256": "bedf4faa29cfb9b3c0e7184438588afebbdbe94f2b4113af5909987e8adb603b",
+      "object": "app/CMakeFiles/nsl_video_pipeline.dir/platforms/common/video_pipeline.o",
+      "object_sha256": "4e8dcf729899ee63307556eb0ae3027ff1566d0bfca72a6aa0322f0e8dc4bf69"
+    },
+    {
+      "source": "app/platforms/common/video_timing.c",
+      "source_sha256": "66d0906e7dd7fba49fc912b1341436524c6098ea84c1dcbfbda05f8fad579c99",
+      "object": "app/CMakeFiles/nsl_video_pipeline.dir/platforms/common/video_timing.o",
+      "object_sha256": "61c61b9fe53cbf00bc4a7788768c8b03c661a325bd0276aa28a57675830208ac"
+    },
+    {
+      "source": "app/platforms/common/gfx_common.c",
+      "source_sha256": "bddd261cfcd88df616e0de9799b81e152a974b9ad7fdab0e4fe9ca77de665568",
+      "object": "app/CMakeFiles/nsl_gfx.dir/platforms/common/gfx_common.o",
+      "object_sha256": "022192911f410381ee717613a10c076ea100fd72a2aaff44afa35c5a82a0f512"
+    },
+    {
+      "source": "app/platforms/common/frame_pacer.c",
+      "source_sha256": "565f32720e76282ff33b529bdf8c28ef275cb85c274ed3a95ebbbabd910bb611",
+      "object": "app/CMakeFiles/nsl_gfx.dir/platforms/common/frame_pacer.o",
+      "object_sha256": "1743f5f0d304558b38192756e9b46ae545f5b2b26ec0c0d9042753fd46153938"
+    },
+    {
+      "source": "app/platforms/common/video_scheduler.c",
+      "source_sha256": "f3a410ea318560165f8212eda4b99bcea288cf92b77a030f7e5b8cf4a914a90a",
+      "object": "app/CMakeFiles/nsl_gfx.dir/platforms/common/video_scheduler.o",
+      "object_sha256": "d184edefa5479fd6dc21a35f5e8faa88a09f5686448dc675bd756388f440209f"
+    },
+    {
+      "source": "app/platforms/switch/gfx.c",
+      "source_sha256": "6f03c74b2f6353bf685adb03599671829c810294122e02a3db2ba5efd3488456",
+      "object": "app/CMakeFiles/nsl_gfx.dir/platforms/switch/gfx.o",
+      "object_sha256": "a2b40fcea93342fa798d91106ce130aa6ce9db9c73f4d21460cb7b17f6554758"
+    },
+    {
+      "source": "app/platforms/switch/video_surface.c",
+      "source_sha256": "0129a674bbe63ca5f915d7d6fdd26069328d7892afe96e79e59cb2efcc49a7c9",
+      "object": "app/CMakeFiles/nsl_gfx.dir/platforms/switch/video_surface.o",
+      "object_sha256": "b12dbe4975a05f95944fa7e59f41cedcd7d91cf1b46cd770921ff051c1cfb329"
+    },
+    {
+      "source": "@build/app/quad_vert.c",
+      "source_sha256": "4f8d19410bc0b519fa3b170eb6e3dd914c16bf0f8de4ba495c51e3878e4c1edc",
+      "object": "app/CMakeFiles/nsl_gfx.dir/quad_vert.o",
+      "object_sha256": "72568a1bf568f61e478319f4c0d40ca24782078b637f684cb35145ca3d20b326"
+    },
+    {
+      "source": "@build/app/quad_frag.c",
+      "source_sha256": "dd2a58f19d1af87af62d42a309f7a67efe30b895e6c8427b27c888e9242db364",
+      "object": "app/CMakeFiles/nsl_gfx.dir/quad_frag.o",
+      "object_sha256": "ec869c80dad5001b8a5c2b8d802f4040d0aa55dd84de1fc7ceaf93cd748323b1"
+    },
+    {
+      "source": "app/platforms/common/artwork.c",
+      "source_sha256": "599d381ddd9683cdf592527ab17383814e26cfe59cacd86f7ef747fbcca3c486",
+      "object": "app/CMakeFiles/nsl_artwork.dir/platforms/common/artwork.o",
+      "object_sha256": "e7a1e74aea1992588024c56df6fa2d617d8d2529213fe8a04ddd83d5973c6f63"
+    },
+    {
+      "source": "app/platforms/common/artwork_format.c",
+      "source_sha256": "006cf8ae7513ebebce376e7165ad5daf5efa681f8f97ac5bbb7f8bbfab7807fb",
+      "object": "app/CMakeFiles/nsl_artwork.dir/platforms/common/artwork_format.o",
+      "object_sha256": "235cd1f367d62ab32074046013346225d2e25d0e1e10f43d7f6fccca3c903009"
+    },
+    {
+      "source": "app/platforms/common/updater.c",
+      "source_sha256": "65d49219b160f4caf6b71aa588051276a9b683783ae9c742232de5119d988ca1",
+      "object": "app/CMakeFiles/nsl_updater.dir/platforms/common/updater.o",
+      "object_sha256": "e0ebee329ac84fe2f445c071bef3b3eb5cc9bc205f4f4f5a341ae0ee94ccde06"
+    },
+    {
+      "source": "app/platforms/common/update_format.c",
+      "source_sha256": "2edfa621cb3766343cc0aa4570b84d121cf7bcf5369868fca504f74bc38d7128",
+      "object": "app/CMakeFiles/nsl_updater.dir/platforms/common/update_format.o",
+      "object_sha256": "604d011e39ed85d592eff674063bcb4380591d89aad762cf6bd65e34d48b7e11"
+    },
+    {
+      "source": "app/src/ui/ui_model.c",
+      "source_sha256": "852780e88579438983f63854dee4638e4b9c228bcad7db0a7bbd7f1bb3c8ea85",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/ui/ui_model.o",
+      "object_sha256": "d3c56ada9570d5568ecf528a2535e65e6f0a5a72ebc2ba76d5703a83d97d1e32"
+    },
+    {
+      "source": "app/src/ui/ui_layout.c",
+      "source_sha256": "e0ebca813478359b3d7d980916dc69214b013fdcec605e5a5a4f57d46baa200d",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/ui/ui_layout.o",
+      "object_sha256": "3d643aae54bb5d949f5255fdda6dee5d2b0d26418d3e482d6e8a69714c4cb5d8"
+    },
+    {
+      "source": "app/src/ui/ui_events.c",
+      "source_sha256": "3c16f18ee62dc1f417697605f7f84900914b1436de673ad72f7e7fae0eceffad",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/ui/ui_events.o",
+      "object_sha256": "ee04041ed2da0207b3b1fb352143d9a77c32516ea3cdd8195cda9c9541a5bf0c"
+    },
+    {
+      "source": "app/src/input/input_router.c",
+      "source_sha256": "e4abf6b1c205eee4df0f8eb6e01e8a7d777a356083f61fee81e564c2433d81d5",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/input/input_router.o",
+      "object_sha256": "5a5d3b538a0a8c407a2daf9cc1f34b7ea72ca1b424e18a3fcdf34f7bd674cf95"
+    },
+    {
+      "source": "app/src/services/host_registry.c",
+      "source_sha256": "4c673ad333eb48dc6ebd899577aff5a2780ccbea89d5198132c882439de57bfe",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/host_registry.o",
+      "object_sha256": "60fcc114c4d11af934ed62ac046d75082e62fa32306ef42930daf599b66cf51d"
+    },
+    {
+      "source": "app/src/services/auth_store.c",
+      "source_sha256": "492cb225bacb6e57fad0899353e116a6e912bc8a1be0e4f18c64a44a849b472e",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/auth_store.o",
+      "object_sha256": "da7b6311651e2a5294260da7dc94db01ad66bf4e8aa213e6fadd94d3f9e0b448"
+    },
+    {
+      "source": "app/src/services/host_key_store.c",
+      "source_sha256": "4e1f2bec23afba31402046d044dcb3161dca3ba5b6f4d00a0fa4e3ce00f939dd",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/host_key_store.o",
+      "object_sha256": "cd186534e33152b9d66b90049bc2e22e7fa51d2efd80ab8eab666a747af9d157"
+    },
+    {
+      "source": "app/src/services/i18n.c",
+      "source_sha256": "8aed26ec4e8bb62cc9f26204c0dda20f0bbd0c8b492f3c167bd7edca6a57da5a",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/i18n.o",
+      "object_sha256": "6af177651cae5b2c17dc016d8b5d023c985117fdc18a87290b129e9a1e5cd1b6"
+    },
+    {
+      "source": "app/src/services/update_config.c",
+      "source_sha256": "abf576a54c58bdb78fdca975fc0ba8ef2099d4056a1504542fa07fff4b22968b",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/update_config.o",
+      "object_sha256": "e9e7a94511dc72418642306bcb325d4355cdfc4e5f7cc8e10485cb89b850c49b"
+    },
+    {
+      "source": "app/src/services/video_settings.c",
+      "source_sha256": "e7ba51e28bef4b2c694df110a4716c68c1fc208dfde58f249feb18d96559439e",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/video_settings.o",
+      "object_sha256": "2b2c92b2856ed53b6ce4e21b4029db5477fd2b721c80f369efc89bd1f7c1d786"
+    },
+    {
+      "source": "app/src/services/special_settings.c",
+      "source_sha256": "97adfbe63091d5c79df8621eba74bb43888026bb03dc9bc03e0498c43701cc7d",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/services/special_settings.o",
+      "object_sha256": "8e170321598bc6742b0be68f4c65ec599fa0763a42777531c4ab7c234755c3a5"
+    },
+    {
+      "source": "app/src/input/guide_pulse.c",
+      "source_sha256": "ae339fe282832b96a9eacc7c08e60c5fac9c67cf9764e58a096a7a7a8d8380a5",
+      "object": "app/CMakeFiles/nsl_ui.dir/src/input/guide_pulse.o",
+      "object_sha256": "c0bde130e8c139aea07ab248f052ad18c47406e2515a96d8f3be9c266a00d93c"
+    },
+    {
+      "source": "app/platforms/common/stream_settings.c",
+      "source_sha256": "04b86e1af124344b55a700b25570bc63edd4fa0ec8085b03ae82d383752a7590",
+      "object": "app/CMakeFiles/nsl_stream_settings.dir/platforms/common/stream_settings.o",
+      "object_sha256": "a428450f0d68e5ed858fe543e7c0bd5aeafe70d59e18141aea8855bc859c5782"
+    },
+    {
+      "source": "app/platforms/common/network_stats_file.c",
+      "source_sha256": "84d4b6a3ec7f20f18a844d55fccf9ea42ce3621b91963222354ad382d0ec4959",
+      "object": "app/CMakeFiles/nsl_stream_settings.dir/platforms/common/network_stats_file.o",
+      "object_sha256": "5062819d511b8cf46836a8dd5595dc980ac1cf5f637c371d0f83e4d737f99a33"
+    },
+    {
+      "source": "app/platforms/common/application.c",
+      "source_sha256": "4f318b1382a0151cc54215481345d492d2c9a29489ecce75611bf90a913b2856",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/application.o",
+      "object_sha256": "a50a8d3a52d1106c29b3f4c2df24e33398c4bcf1e289f18960ade73a806e9ade"
+    },
+    {
+      "source": "app/platforms/common/sdl_input.c",
+      "source_sha256": "6880d6a15bcd889ffe8a9e1a6e45d1ffcdb3ff6a97562bf0914fc9e78c9c3fb2",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/sdl_input.o",
+      "object_sha256": "3703f98858fc5ecfdce959c2a3407b773cd81043759f4fdae4a143a16e9e90e4"
+    },
+    {
+      "source": "app/platforms/common/media.c",
+      "source_sha256": "7ca16f4c456589c429efe02b37735644ce37a1d395fa830a8951d48a447a3062",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/media.o",
+      "object_sha256": "c0537b1b509369620ff2e36a1f4d445e9dd4f0050152be05edc5e80e2548a175"
+    },
+    {
+      "source": "app/platforms/common/audio_recovery.c",
+      "source_sha256": "59e5adc3b4913e5a3979d668ddac19f22ac21397487b9adbdaca2178c8c2233b",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/audio_recovery.o",
+      "object_sha256": "9e8913414b4a4640f47d26e27f0fa3f9443747b3b94e1023b115a6fcdaac56c9"
+    },
+    {
+      "source": "app/platforms/common/audio_jitter.c",
+      "source_sha256": "1e1d85d14e483d1df13141979096896328d9ce7156971bb7d6d4767050f54c13",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/audio_jitter.o",
+      "object_sha256": "77a47d48abb2433d4863e3aa844c6aa018e0839c61e477e3eb79c7ef04977f85"
+    },
+    {
+      "source": "app/platforms/common/sensor_math.c",
+      "source_sha256": "24d566dad589dcc7b4407d7b3b87aea88550e28a6b464437b820a75ca04ef79e",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/sensor_math.o",
+      "object_sha256": "f5d3bce75be50cb1ab9aef399ea771866ed41d9aaf2178c73e6d6e0ce617e54c"
+    },
+    {
+      "source": "app/platforms/switch/sensors.c",
+      "source_sha256": "88fe19b7364474efbc1e87d27eda69eb0dbe733340c6a2942d0f0f94b8bcc324",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/sensors.o",
+      "object_sha256": "e141dde220aac29621cc7e3e0d2493661e4dd8c2ace9f608724cff2ed1889c7c"
+    },
+    {
+      "source": "app/platforms/common/shortcut_package.c",
+      "source_sha256": "68dae4c6044fe16af52b223af578b96e79b3ba83f5b4c19ed062c2162d1c4499",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/shortcut_package.o",
+      "object_sha256": "03439d48de26c4167d06a35394e4c27c6d5858f02f7040a41e0c05dae3a02f24"
+    },
+    {
+      "source": "app/platforms/switch/shortcut.c",
+      "source_sha256": "1e5940ffec8813353429e2df97871d9b808fcce3197ce1400a58fbb5d63ceaaa",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/shortcut.o",
+      "object_sha256": "8a2f16797ba1b8cd0557611f1153d33d1679f85124066d1bc1723cedfb6a0785"
+    },
+    {
+      "source": "app/platforms/common/ui_renderer.c",
+      "source_sha256": "0c2eb33f28fc123aa91f556253468f0a7ca6fbcc5a7dd8dcca8458fc19676603",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/ui_renderer.o",
+      "object_sha256": "4c57662e86b864a7d70cabb0d44fb0950d513b6f62c30ce29acde98017922728"
+    },
+    {
+      "source": "app/platforms/common/ui_audio.c",
+      "source_sha256": "147ee420b50fe9427d1e0112ec1a7eab7b52c352867966e0b8dd5f13110bad9d",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/ui_audio.o",
+      "object_sha256": "5c731b2d5802dd48338979208d7e1a4c276562017b762873ff1beb6fa7bb7c4e"
+    },
+    {
+      "source": "app/platforms/common/player_owner.c",
+      "source_sha256": "81177e48f68b6965fa15ed3fec65161eb7e3f145777d8a645c4616ac0f086266",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/player_owner.o",
+      "object_sha256": "e467e5bdab16337a6759587df2c9654241cc2f847d2cd908c8abfaff96f171eb"
+    },
+    {
+      "source": "app/platforms/common/diagnostic_log.c",
+      "source_sha256": "aa32a58ce13ddfea6605a17c170f7a0053e13724f10e8ba141fd686e4eec2b98",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/diagnostic_log.o",
+      "object_sha256": "2ed112ee6b94434bacfa8c581b2dc432975f0d188ccc11fda9e01f24a3050049"
+    },
+    {
+      "source": "app/platforms/common/runtime.c",
+      "source_sha256": "ccc40083133e33d8c869329ffaeb75b77a433cb22a94674bcc8669a5255a08a7",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/runtime.o",
+      "object_sha256": "9ad752cabc547f7b7073c4f96f0971ef5ec8e08a1c04986f0220ba242bb5391d"
+    },
+    {
+      "source": "app/platforms/switch/system.c",
+      "source_sha256": "ec82eec28d9144a06c5961edf228597e0de0cdeffc5f66a6a4136393636cdf18",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/system.o",
+      "object_sha256": "547be786efea65801e1a81ca49202d5af0f14e9921b57158ddf7af05d8c3a61f"
+    },
+    {
+      "source": "app/platforms/switch/events.c",
+      "source_sha256": "022a1c5cfba5e7cc3f8dd986b349877c9e316750ee6b15a04aaacaef5ddb4c66",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/events.o",
+      "object_sha256": "60818279a858dd1418ba7f283c985a3ec8332bc8d8c8c74e721e528306c14319"
+    },
+    {
+      "source": "app/platforms/common/hd_rumble.c",
+      "source_sha256": "66911f1062bff6f06b82a1f71c8d11a1a18a77212ea8924be1d075686ec72a32",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/hd_rumble.o",
+      "object_sha256": "694ac35af437c44fd222b6fc1f1ec657aa1acf41d3afb53b06599025e9aac52a"
+    },
+    {
+      "source": "app/platforms/common/haptic_stream.c",
+      "source_sha256": "1a871a8cb0b1924ddce9f6ed305a51ce865592715e5c4c8a4e572112cef3867d",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/haptic_stream.o",
+      "object_sha256": "8c40f20d56c5535819f48af42d63a38e09e3aa6eef82e151f3b1921224e5b57b"
+    },
+    {
+      "source": "app/platforms/common/rumble_render.c",
+      "source_sha256": "91a8c75162b0618a6777e50124510797cdd8363c5ac83f4ad0744d1eaca4c1c2",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/rumble_render.o",
+      "object_sha256": "871a3c1afe2348e26217c714b6f85bcc5e9d878fa7072a4e096221f51cc077c9"
+    },
+    {
+      "source": "app/platforms/common/sony_haptics.c",
+      "source_sha256": "c9e64d1d3818e12c869e6ece6cb599663ad98da8f3d109c45c13acec7f500ba9",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/sony_haptics.o",
+      "object_sha256": "fd0225fbb4d0b049de652955c0c27577f07fe3ac94f508c752ccb6f31fe0d3c6"
+    },
+    {
+      "source": "app/platforms/common/pcm_haptics.c",
+      "source_sha256": "701f42ae55c374f4c250e7e495cb453886618a97d21d13aa01944efb6200eb3d",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/common/pcm_haptics.o",
+      "object_sha256": "bcd7119e5eadb538d71d7ae85a5fe368e0dca85a0cca51fa8a7f0758ba661ee6"
+    },
+    {
+      "source": "@build/app/background.c",
+      "source_sha256": "74f386e55b52a483101ae5b33b41490149c3809601167a028abf6d4e10b96a68",
+      "object": "app/CMakeFiles/nsl_platform.dir/background.o",
+      "object_sha256": "fa45947d830b5046bdd6983e8859eeb1d0d69f231f0cbc49c563b9959b70cc54"
+    },
+    {
+      "source": "app/platforms/switch/rumble.c",
+      "source_sha256": "a1e6efc7afe4e57e1a8f17c5b0189a9d38aed4be439637b4642fa5f1fdac71a1",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/rumble.o",
+      "object_sha256": "3192c28e6ddca79555d6a37c1802c40378f3bcf86e07df40025f1da5d523d675"
+    },
+    {
+      "source": "app/platforms/switch/preflight.c",
+      "source_sha256": "1686f177cf1981fe6e0f7adfb176cd979db04d807333494a20ec5a8eabcf5c77",
+      "object": "app/CMakeFiles/nsl_platform.dir/platforms/switch/preflight.o",
+      "object_sha256": "a89bd0c8613318f8c1f49c6270afef2bfa6687caaba10ac89de37ff9a8d11c5b"
+    },
+    {
+      "source": "@build/app/shortcut_template.c",
+      "source_sha256": "580e614e8f0a88603e03e42cadce0d8305fed474cef38313bbcd4c33a95c73c4",
+      "object": "app/CMakeFiles/nsl_platform.dir/shortcut_template.o",
+      "object_sha256": "d79892234f5fb443078e17694c39d13cead79be7c93bb5359b15494024a3016e"
+    },
+    {
+      "source": "app/src/main.c",
+      "source_sha256": "30749d8aba0e14ce0b4c67f41662265a0a1045681465146bb547fa3a0e023b79",
+      "object": "app/CMakeFiles/nsteamlink.dir/src/main.o",
+      "object_sha256": "11ee3a07dd679184b1a46f3d18a4a70f7f5912da806b5535455c8e67d5089523"
+    }
+  ],
+  "sdk_units": [
+    {
+      "source": "third_party/ihslib/src/base.c",
+      "source_sha256": "c390bca27f9ea4c4df9a85699c4dcc7701678d115954ddf55c06814cfb6de274",
+      "object": "third_party/ihslib/CMakeFiles/ihslib.dir/src/base.o",
+      "object_sha256": "c196229e86e6dd07dba91cbcdc0dd983f5ed378d4c0cb1b1c7a4eb1072fa4cb3"
+    },
+    {
+      "source": "third_party/ihslib/src/session/channels/ch_control.c",
+      "source_sha256": "ebfe8aa87f721c5f8ead472983335aa51f009d2be2472807641b11c149257ecb",
+      "object": "third_party/ihslib/CMakeFiles/ihslib.dir/src/session/channels/ch_control.o",
+      "object_sha256": "4afc1a5a0b068c88538f49341f9d25751f9eb622d738148ff87030921cd39595"
+    },
+    {
+      "source": "third_party/ihslib/src/platforms/ihs_udp_posix.c",
+      "source_sha256": "c10dce9a1cf953f4f0ecfcfe705233cb041b899624ac4b11ead360cce31d7664",
+      "object": "third_party/ihslib/src/platforms/CMakeFiles/ihs-platforms.dir/ihs_udp_posix.o",
+      "object_sha256": "8d7f231943d8252d118e950e7c16c4e79da727f573141ae8ae631ba9b244e08e"
+    }
+  ],
+  "executable_sha256": "1454b14787dce257899332423f38de67a54d3483570da1c33c40850ef3b6d3fc",
+  "nro_sha256": "3445c6b8fa3e6bfa6ae999a517ccfdc6fbf89508c7425f2063872ea657fb19ac"
+}
