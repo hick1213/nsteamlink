@@ -4,8 +4,8 @@
 #include "player_owner.h"
 #include "input/guide_pulse.h"
 #include "video_scheduler.h"
-static sl_video_scheduler video_scheduler;
 #if NSL_DIAGNOSTICS
+static sl_video_scheduler video_scheduler;
 void sl_media_adaptive_pacing(bool enabled) {
     sl_video_scheduler_init(&video_scheduler, enabled);
 }
@@ -943,7 +943,9 @@ bool stream_media_init(stream_media_log_fn log_fn) {
     av_log_set_level(NSL_DIAGNOSTICS ? AV_LOG_WARNING : AV_LOG_QUIET);
     av_log_set_callback(ffmpeg_log_callback);
 
+#if NSL_DIAGNOSTICS
     sl_video_scheduler_init(&video_scheduler, NSL_GFX_DEKO && NSL_ADAPTIVE_PACING);
+#endif
     video = sl_video_create();
     if (!video) {
         stream_media_shutdown();
@@ -1668,9 +1670,15 @@ void stream_media_present(void) {
         return;
 #if NSL_DIAGNOSTICS
     uint64_t begin_us = media_monotonic_us();
+    if (sl_video_scheduler_wait(&video_scheduler, video, begin_us))
+        return;
+#else
+    /* The scheduler's publication history is diagnostic-only. Keep the
+     * authoritative timestamp gate without collecting history or fitting
+     * periods under additional mailbox acquisitions on the render path. */
+    if (sl_video_wait(video) > 0)
+        return;
 #endif
-    uint64_t schedule_begin = media_monotonic_us();
-    if (sl_video_scheduler_wait(&video_scheduler,video,schedule_begin)) return;
     sl_gfx_result begin_result = sl_gfx_begin(gfx);
     if (begin_result != SL_GFX_READY) {
 #if NSL_DIAGNOSTICS
@@ -1693,7 +1701,9 @@ void stream_media_present(void) {
 #endif
     sl_video_selection selection = {0};
     bool has_selection = sl_video_select(video,&selection);
+#if NSL_DIAGNOSTICS
     uint64_t take_us = media_monotonic_us();
+#endif
     if (has_selection && !sl_video_is_current(video,selection.key)) {
         sl_video_selection_release(&selection);
         has_selection=false;
@@ -1736,11 +1746,13 @@ void stream_media_present(void) {
         draw_hook(gfx, hook_context);
 #if NSL_DIAGNOSTICS
     uint64_t ui_end = media_monotonic_us();
-#endif
     uint64_t submit_started = media_monotonic_us();
+#endif
     sl_gfx_present_result result = sl_gfx_present(gfx);
+#if NSL_DIAGNOSTICS
     sl_video_scheduler_feedback(&video_scheduler,video,candidate,take_us,submit_started,
         result.result==SL_GFX_READY && result.submitted && (!candidate || drawn));
+#endif
     uint64_t present_us = media_monotonic_us();
 #if NSL_DIAGNOSTICS
     sl_gfx_counters resources;
