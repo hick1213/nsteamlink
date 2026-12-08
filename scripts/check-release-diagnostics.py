@@ -178,6 +178,35 @@ def macro_off(argv, name, source):
     )
 
 
+def link_arguments(build, config):
+    """Read the configured application link, including Ninja build trees."""
+    if config.get("CMAKE_GENERATOR") != "Ninja":
+        return shlex.split((build / "app/CMakeFiles/nsteamlink.dir/link.txt").read_text())
+    output = build / "app/nsteamlink.elf"
+    if not output.is_file():
+        output = build / "app/nsteamlink"
+    require(output.is_file(), "application executable missing")
+    command = subprocess.check_output(
+        [config["CMAKE_MAKE_PROGRAM"], "-C", str(build), "-t", "commands", "-s",
+         str(output.relative_to(build))], text=True
+    )
+    # CMake wraps the actual linker with pre/post-link shell commands.
+    # Select exactly the command producing the application's executable.
+    matches = []
+    segment = []
+    for arg in shlex.split(command) + ["&&"]:
+        if arg == "&&":
+            if "-o" in segment:
+                i = segment.index("-o")
+                if i + 1 < len(segment) and (build / segment[i + 1]).resolve() == output:
+                    matches.append(segment)
+            segment = []
+        else:
+            segment.append(arg)
+    require(len(matches) == 1, "cannot identify a unique Ninja application link")
+    return matches[0]
+
+
 def check(build):
     build = build.resolve()
     config = cache_values(build / "CMakeCache.txt")
@@ -195,8 +224,7 @@ def check(build):
         "ordinary artifacts require Release optimization",
     )
     commands = json.loads((build / "compile_commands.json").read_text())
-    link_path = build / "app/CMakeFiles/nsteamlink.dir/link.txt"
-    link = shlex.split(link_path.read_text())
+    link = link_arguments(build, config)
     targets = {"nsteamlink"} | {
         re.search(r"lib(nsl_[^/]+)\.a$", item).group(1)
         for item in link
@@ -334,7 +362,13 @@ def check(build):
         result["nro_sha256"] = digest(nro)
     source_root = Path(config["CMAKE_HOME_DIRECTORY"])
     for unit in result["product_units"] + result["sdk_units"]:
-        unit["source"] = str(Path(unit["source"]).relative_to(source_root))
+        source = Path(unit["source"])
+        if source.is_relative_to(source_root):
+            unit["source"] = str(source.relative_to(source_root))
+        else:
+            # A separate binary tree can contain generated C/assembly units.
+            require(source.is_relative_to(build), "audited source outside configured trees")
+            unit["source"] = "@build/" + str(source.relative_to(build))
         unit["object"] = str(Path(unit["object"]).relative_to(build))
     return result
 

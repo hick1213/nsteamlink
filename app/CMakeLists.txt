@@ -1928,6 +1928,8 @@ add_custom_target(nsl_graphics_manifest ALL
         --root "${CMAKE_SOURCE_DIR}" --build "${CMAKE_BINARY_DIR}" --backend "${NSL_GFX_BACKEND}"
         --deko-library "${NSL_DEKO3D}"
     DEPENDS nsl_gfx "${CMAKE_SOURCE_DIR}/scripts/graphics-manifest.py" VERBATIM)
+# Target-only application/NRO builds must produce the same provenance as ALL.
+add_dependencies(nsteamlink nsl_graphics_manifest)
 
 if(NSL_PLATFORM STREQUAL "desktop")
     add_executable(nsl-frame-pacer-tests tests/test_frame_pacer.c platforms/common/frame_pacer.c)

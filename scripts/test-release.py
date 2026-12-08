@@ -6,11 +6,33 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_ninja_link_audit_selects_application_output(self):
+        spec = importlib.util.spec_from_file_location('diagnostic_audit', ROOT / 'scripts/check-release-diagnostics.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            build = Path(temp).resolve()
+            (build / 'app').mkdir()
+            (build / 'app/nsteamlink.elf').touch()
+            config = {'CMAKE_GENERATOR': 'Ninja', 'CMAKE_MAKE_PROGRAM': '/test/ninja'}
+            command = ': && /test/c++ -o app/nsteamlink.elf "app/library with spaces.a" app/libnsl_gfx.a && :'
+            with mock.patch.object(module.subprocess, 'check_output', return_value=command) as run:
+                args = module.link_arguments(build, config)
+                self.assertEqual(args, ['/test/c++', '-o', 'app/nsteamlink.elf', 'app/library with spaces.a', 'app/libnsl_gfx.a'])
+                run.assert_called_once_with(['/test/ninja', '-C', str(build), '-t', 'commands', '-s', 'app/nsteamlink.elf'], text=True)
+            with mock.patch.object(module.subprocess, 'check_output', return_value='/test/c++ -o app/other.elf'):
+                with self.assertRaisesRegex(ValueError, 'unique Ninja application link'):
+                    module.link_arguments(build, config)
+            with mock.patch.object(module.subprocess, 'check_output', return_value=command + ' && ' + command):
+                with self.assertRaisesRegex(ValueError, 'unique Ninja application link'):
+                    module.link_arguments(build, config)
+
     def test_identity_tracks_commits_and_dirty_without_reconfigure(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
