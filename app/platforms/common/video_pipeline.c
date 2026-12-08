@@ -53,6 +53,10 @@ typedef struct input_job {
 } input_job;
 struct sl_video_pipeline {
     pthread_mutex_t mailbox, decoder;
+    /* The decoder mutex serializes all submissions, including both domains.
+     * Reuse packet envelopes only; payload/opaque references remain owned by
+     * FFmpeg and are unreferenced at the end of each submission. */
+    AVPacket *packet, *parsed_packet;
     format_handoff format;
     domain domains[DOMAIN_COUNT];
     sl_video_frame leases[LEASE_COUNT];
@@ -164,6 +168,12 @@ sl_video_pipeline *sl_video_create(void) {
         free(p);
         return NULL;
     }
+    p->packet = av_packet_alloc();
+    if (!p->packet)
+        goto fail;
+    p->parsed_packet = av_packet_alloc();
+    if (!p->parsed_packet)
+        goto fail;
     for (unsigned i = 0; i < DOMAIN_COUNT; ++i) {
         atomic_init(&p->domains[i].external, 0);
         atomic_init(&p->domains[i].mappings, 0);
@@ -179,6 +189,8 @@ sl_video_pipeline *sl_video_create(void) {
     }
     return p;
 fail:
+    av_packet_free(&p->packet);
+    av_packet_free(&p->parsed_packet);
     for (unsigned i = 0; i < DOMAIN_COUNT; ++i)
         av_frame_free(&p->domains[i].scratch);
     for (unsigned i = 0; i < LEASE_COUNT; ++i)
@@ -695,13 +707,9 @@ sl_video_submit_result sl_video_submit(sl_video_pipeline *p, sl_video_key key,
     if (keyframe) {
         av_frame_unref(d->scratch);
     }
-    AVPacket *packet = av_packet_alloc();
-    if (!packet)
+    AVPacket *packet = p->packet;
+    if (av_new_packet(packet, (int)size) < 0)
         goto fail;
-    if (av_new_packet(packet, (int)size) < 0) {
-        av_packet_free(&packet);
-        goto fail;
-    }
     if (size) memcpy(packet->data, data, size);
     uint8_t *parsed = NULL;
     int parsed_size = 0;
@@ -709,37 +717,28 @@ sl_video_submit_result sl_video_submit(sl_video_pipeline *p, sl_video_key key,
         packet->data, (int)size, AV_NOPTS_VALUE, AV_NOPTS_VALUE, AV_NOPTS_VALUE);
     if (consumed != (int)size) {
         dropped(ticket, IHS_VideoFrameResultDroppedDecodeCorrupt);
-        av_packet_free(&packet);
+        av_packet_unref(packet);
         pthread_mutex_unlock(&p->decoder);
         return SL_VIDEO_SUBMIT_OK; /* original parser rejection: no Put/DataLost */
     }
     if (parsed_size < 0 || (unsigned)parsed_size > MAX_PACKET ||
-        (parsed_size && (!parsed || (parsed == packet->data && (size_t)parsed_size > size)))) {
-        av_packet_free(&packet);
+        (parsed_size && (!parsed || (parsed == packet->data && (size_t)parsed_size > size))))
         goto fail;
-    }
     if (parsed_size && parsed != packet->data) {
-        AVPacket *copy = av_packet_alloc();
-        if (!copy || av_new_packet(copy, parsed_size) < 0) {
-            av_packet_free(&copy);
-            av_packet_free(&packet);
+        AVPacket *copy = p->parsed_packet;
+        if (av_new_packet(copy, parsed_size) < 0)
             goto fail;
-        }
         memcpy(copy->data, parsed, parsed_size);
-        av_packet_free(&packet);
+        av_packet_unref(packet);
         packet = copy;
     }
     packet->size = parsed_size;
     if (!parsed_size && !parsed) av_packet_unref(packet); /* preserve parser's NULL/zero output */
     packet_token *token = av_mallocz(sizeof(*token));
-    if (!token) {
-        av_free(token);
-        av_packet_free(&packet);
+    if (!token)
         goto fail;
-    }
     if (!IHS_FrameTicketRetain(ticket)) {
         av_free(token);
-        av_packet_free(&packet);
         goto fail;
     }
     *taken = true;
@@ -767,7 +766,6 @@ sl_video_submit_result sl_video_submit(sl_video_pipeline *p, sl_video_key key,
     packet->opaque_ref = av_buffer_create((uint8_t *)token, sizeof(*token), free_token, NULL, 0);
     if (!packet->opaque_ref) {
         free_token(NULL, (void *)token);
-        av_packet_free(&packet);
         goto fail;
     }
     /* Keep the packet/token live through receive and Put; send failure still
@@ -806,10 +804,12 @@ sl_video_submit_result sl_video_submit(sl_video_pipeline *p, sl_video_key key,
                 dropped(ticket, IHS_VideoFrameResultDroppedReset);
         }
     }
-    av_packet_free(&packet);
+    av_packet_unref(packet);
     pthread_mutex_unlock(&p->decoder);
     return status;
 fail:
+    av_packet_unref(p->packet);
+    av_packet_unref(p->parsed_packet);
     pthread_mutex_unlock(&p->decoder);
     return SL_VIDEO_SUBMIT_ERROR;
 }
@@ -977,6 +977,8 @@ bool sl_video_destroy(sl_video_pipeline *p) {
         av_frame_free(&p->domains[i].scratch);
     for (unsigned i = 0; i < LEASE_COUNT; ++i)
         av_frame_free(&p->leases[i].pixels);
+    av_packet_free(&p->packet);
+    av_packet_free(&p->parsed_packet);
     pthread_cond_destroy(&p->format.wake);
     pthread_mutex_destroy(&p->format.lock);
     pthread_mutex_destroy(&p->decoder);

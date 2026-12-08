@@ -27,9 +27,10 @@ static atomic_bool freezeBeforeSubmit, freezeAfterReceive, failPacketAllocation;
 static unsigned submitCallbacks;
 static bool watchStop, buffersDiscarded, recoveryMarked;
 static unsigned phaseOrder, playerAt, decoderAt, markAt, stopAt, codecFlushAt, codecFreeAt;
-AVPacket *__real_av_packet_alloc(void);
-AVPacket *__wrap_av_packet_alloc(void) {
-    return atomic_exchange(&failPacketAllocation, false) ? NULL : __real_av_packet_alloc();
+int __real_av_new_packet(AVPacket *, int);
+int __wrap_av_new_packet(AVPacket *packet, int size) {
+    return atomic_exchange(&failPacketAllocation, false) ? AVERROR(ENOMEM) :
+        __real_av_new_packet(packet, size);
 }
 int __real_avcodec_receive_frame(AVCodecContext *, AVFrame *);
 int __wrap_avcodec_receive_frame(AVCodecContext *codec, AVFrame *frame) {

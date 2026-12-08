@@ -1115,7 +1115,7 @@ if(NSL_PLATFORM STREQUAL "desktop")
     target_link_options(nsl-video-reset-runtime PRIVATE -Wl,--wrap=IHS_SessionChannelDataThink -Wl,--wrap=sl_video_create -Wl,--wrap=avcodec_open2
         -Wl,--wrap=sl_video_close -Wl,--wrap=sl_video_discard_buffers -Wl,--wrap=sl_video_stop
         -Wl,--wrap=avcodec_flush_buffers -Wl,--wrap=avcodec_free_context
-        -Wl,--wrap=avcodec_receive_frame -Wl,--wrap=av_packet_alloc
+        -Wl,--wrap=avcodec_receive_frame -Wl,--wrap=av_new_packet
         -Wl,--wrap=sl_media_video_submit_tracked -Wl,--wrap=IHS_SessionPacketsWindowReleaseFrame
         -Wl,--wrap=IHS_SessionPacketTimestamp -Wl,--wrap=IHS_BaseSend
         -Wl,--wrap=IHS_SessionSendControlMessage -Wl,--wrap=IHS_SessionChannelDataLost)
@@ -1726,6 +1726,15 @@ if(NSL_PLATFORM STREQUAL "desktop")
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/video/reordered.h264
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/video/sequential.h264)
     set_tests_properties(nsl-video-pipeline PROPERTIES TIMEOUT 20)
+    add_executable(nsl-video-packet-reuse-tests tests/test_video_packet_reuse.c)
+    target_include_directories(nsl-video-packet-reuse-tests PRIVATE
+        platforms/common ${CMAKE_SOURCE_DIR}/third_party/ihslib/src)
+    target_compile_definitions(nsl-video-packet-reuse-tests PRIVATE NSL_DIAGNOSTICS=$<BOOL:${NSL_DIAGNOSTICS}>)
+    target_compile_options(nsl-video-packet-reuse-tests PRIVATE -Wall -Wextra -Wno-unknown-pragmas -UNDEBUG)
+    target_link_libraries(nsl-video-packet-reuse-tests PRIVATE nsl_video_pipeline)
+    add_test(NAME nsl-video-packet-reuse COMMAND nsl-video-packet-reuse-tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/video/sequential.h264)
+    set_tests_properties(nsl-video-packet-reuse PROPERTIES TIMEOUT 20)
 endif()
 
 if(NSL_DIAGNOSTICS)
