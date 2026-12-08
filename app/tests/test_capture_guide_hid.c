@@ -110,6 +110,7 @@ int main(void) {
     IHS_SessionHIDSendReport(s);
     assert(reports(s, 2, 0) == 1);
     assert(!pthread_mutex_init(&state_lock, NULL) && !pthread_mutex_init(&hid_lifecycle_lock, NULL));
+    assert(!pthread_cond_init(&hid_flush_wake, NULL));
     locks_ready = true;
     hid_session = s; hid_session_enabled = true; hid_controller_id = 42;
     atomic_store(&input_gate, true); atomic_store(&capture_blocked, false);
@@ -164,6 +165,7 @@ int main(void) {
     assert(!capture_pulse.held && !capture_pulse.releasing && reports(s, 2, 0) >= 1);
     tick(700, true, true); assert(!redirected && !capture_pulse.held);
     locks_ready = false;
+    pthread_cond_destroy(&hid_flush_wake);
     pthread_mutex_destroy(&hid_lifecycle_lock); pthread_mutex_destroy(&state_lock);
     IHS_SessionDestroy(s);
     IHS_Quit();

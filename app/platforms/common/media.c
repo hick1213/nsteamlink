@@ -98,6 +98,7 @@ static pthread_t hid_flush_thread;
 static atomic_bool hid_flush_running;
 static bool hid_flush_started;
 static pthread_mutex_t hid_lifecycle_lock;
+static pthread_cond_t hid_flush_wake; /* state_lock: input gate or worker stop */
 static SDL_GameController *hid_controller;
 static SDL_JoystickID hid_controller_id = -1;
 static int hid_controller_index = -1;
@@ -885,6 +886,13 @@ bool stream_media_init(stream_media_log_fn log_fn) {
         pthread_mutex_init(&audio_lock, NULL);
         pthread_mutex_init(&audio_jitter_lock, NULL);
         pthread_mutex_init(&hid_lifecycle_lock, NULL);
+        if (pthread_cond_init(&hid_flush_wake, NULL)) {
+            pthread_mutex_destroy(&hid_lifecycle_lock);
+            pthread_mutex_destroy(&audio_jitter_lock);
+            pthread_mutex_destroy(&audio_lock);
+            pthread_mutex_destroy(&state_lock);
+            return false;
+        }
         locks_ready = true;
     }
     atomic_store(&input_gate, false);
@@ -1009,6 +1017,7 @@ void stream_media_shutdown(void) {
         abort();
     video = NULL;
     mapping_installed = false;
+    pthread_cond_destroy(&hid_flush_wake); /* worker already joined */
     pthread_mutex_destroy(&state_lock);
     pthread_mutex_destroy(&audio_lock);
     pthread_mutex_destroy(&audio_jitter_lock);
@@ -1034,6 +1043,14 @@ static void *hid_flush_thread_fn(void *arg) {
     (void)arg;
     while (atomic_load(&hid_flush_running)) {
         pthread_mutex_lock(&state_lock);
+        /* A closed input gate has no reports to flush. Wait for permission
+         * or shutdown instead of waking 125 times a second in the menu. */
+        while (atomic_load(&hid_flush_running) && !input_gate)
+            pthread_cond_wait(&hid_flush_wake, &state_lock);
+        if (!atomic_load(&hid_flush_running)) {
+            pthread_mutex_unlock(&state_lock);
+            break;
+        }
         IHS_Session *sess = hid_session;
         bool enabled = hid_session_enabled;
         if (enabled && sess != NULL && input_gate) {
@@ -1056,11 +1073,15 @@ static void hid_flush_thread_start(void) {
 }
 
 static void hid_flush_thread_stop(void) {
-    atomic_store(&hid_flush_running, false);
     if (hid_flush_started) {
+        pthread_mutex_lock(&state_lock);
+        atomic_store(&hid_flush_running, false);
+        pthread_cond_signal(&hid_flush_wake);
+        pthread_mutex_unlock(&state_lock);
         pthread_join(hid_flush_thread, NULL);
         hid_flush_started = false;
-    }
+    } else
+        atomic_store(&hid_flush_running, false);
 }
 
 void stream_media_set_hid_session(IHS_Session *session, bool enabled) {
@@ -2030,6 +2051,11 @@ static void neutral_locked(void) {
     }
     memset(remote_touches, 0, sizeof(remote_touches));
 }
+static void set_input_gate_locked(bool enabled) {
+    input_gate = enabled;
+    if (enabled)
+        pthread_cond_signal(&hid_flush_wake);
+}
 void sl_media_gate(bool enabled) {
     if (atomic_load(&input_gate) == enabled &&
         (!enabled || !atomic_load(&capture_blocked)))
@@ -2037,7 +2063,7 @@ void sl_media_gate(bool enabled) {
     pthread_mutex_lock(&state_lock);
     if (input_gate && !enabled)
         neutral_locked();
-    input_gate = enabled;
+    set_input_gate_locked(enabled);
     atomic_store(&capture_blocked, !enabled);
     pthread_mutex_unlock(&state_lock);
 }
