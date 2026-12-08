@@ -175,7 +175,8 @@ static bool queue_raw(sl_remote_connection *c, const void *data, size_t size) {
     return true;
 }
 static bool queue_frame(sl_remote_connection *c, unsigned op, const void *data, size_t size) {
-    if (c->state != NET_WEBSOCKET || c->count == FIFO_LIMIT)
+    if (c->state != NET_WEBSOCKET || c->count == FIFO_LIMIT || size > SL_REMOTE_FRAME_MAX ||
+        (size && !data))
         return false;
     uint8_t mask[4];
     if (IHS_CryptoRandomBytes(mask, 4))
@@ -184,9 +185,14 @@ static bool queue_frame(sl_remote_connection *c, unsigned op, const void *data, 
     if (!frame)
         return false;
     size_t length = sl_ws_encode(frame, size + 14, op, data, size, mask);
-    bool ok = length && queue_raw(c, frame, length);
-    erase_free(frame, size + 14);
-    return ok;
+    if (!length) {
+        erase_free(frame, size + 14);
+        return false;
+    }
+    /* The owner-thread FIFO can take the encoded allocation directly.
+     * drain_outgoing/clear_easy still erase every initialized wire byte. */
+    c->fifo[(c->head + c->count++) % FIFO_LIMIT] = (struct outgoing){frame, length, 0};
+    return true;
 }
 static bool send_binary(const uint8_t *p, size_t n, void *ctx) {
     return queue_frame(ctx, 2, p, n);
@@ -440,26 +446,35 @@ static bool drain_outgoing(sl_remote_connection *c) {
     return true;
 }
 static bool consume_frames(sl_remote_connection *c) {
+    size_t consumed = 0;
+    bool ok = true;
     for (unsigned budget = 0; budget < 32; ++budget) {
         sl_ws_frame frame;
-        int decoded = sl_ws_decode(c->receive, c->received, &frame);
-        if (decoded <= 0)
-            return decoded == 0;
+        int decoded = sl_ws_decode(c->receive + consumed, c->received - consumed, &frame);
+        if (decoded <= 0) {
+            ok = decoded == 0;
+            break;
+        }
         if (frame.opcode == 8) {
             if (c->callbacks.diagnostic)
                 c->callbacks.diagnostic("cloud: peer closed WebSocket", c->ctx);
-            return false;
+            ok = false;
+            break;
         }
         if (frame.opcode == 9) {
-            if (!queue_frame(c, 10, frame.payload, frame.size))
-                return false;
+            if (!queue_frame(c, 10, frame.payload, frame.size)) {
+                ok = false;
+                break;
+            }
         } else if (frame.opcode == 10 && c->awaiting_pong && frame.size == sizeof(c->ping) &&
                    !memcmp(frame.payload, c->ping, sizeof(c->ping))) {
             c->awaiting_pong = false;
         } else if (frame.opcode == 2 || frame.opcode == 0) {
             if ((frame.opcode == 0) != c->fragmented ||
-                frame.size > SL_REMOTE_FRAME_MAX - c->message_size)
-                return false;
+                frame.size > SL_REMOTE_FRAME_MAX - c->message_size) {
+                ok = false;
+                break;
+            }
             memcpy(c->message + c->message_size, frame.payload, frame.size);
             c->message_size += frame.size;
             c->fragmented = !frame.final;
@@ -471,10 +486,15 @@ static bool consume_frames(sl_remote_connection *c) {
                 c->message_size = 0;
             }
         }
-        memmove(c->receive, c->receive + frame.consumed, c->received - frame.consumed);
-        c->received -= frame.consumed;
+        consumed += frame.consumed;
     }
-    return true;
+    /* Compact at most once per bounded drain, preserving partial frames and
+     * the unprocessed suffix when the frame budget is exhausted. */
+    if (consumed) {
+        c->received -= consumed;
+        memmove(c->receive, c->receive + consumed, c->received);
+    }
+    return ok;
 }
 static bool receive_bytes(sl_remote_connection *c, uint64_t now) {
     size_t available = SL_REMOTE_FRAME_MAX + 16384 - c->received;
