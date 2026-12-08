@@ -130,6 +130,7 @@ static void take(run *r) {
     } else frame=sl_video_take(r->pipeline);
     if(!frame)return;
     sl_publication_snapshot history;
+#if NSL_DIAGNOSTICS
     assert(sl_video_publications(r->pipeline,(sl_video_key){0},0,&history));
     assert(history.key.session==r->key.session && history.pending==0);
     assert(frame->publish_seq && frame->publish_seq<=history.latest);
@@ -141,6 +142,9 @@ static void take(run *r) {
         }
     }
     assert(found);
+#else
+    assert(!sl_video_publications(r->pipeline, (sl_video_key){0}, 0, &history));
+#endif
     IHS_FrameIdentity identity = IHS_FrameTicketIdentity(frame->ticket);
     assert(frame->pixels->pts == AV_NOPTS_VALUE);
     assert(frame->has_media_timestamp && frame->media_timestamp == 0x100000u + identity.frameId * 777u);
@@ -341,6 +345,89 @@ static void corruption_and_recovery(sl_video_pipeline *pipeline, const char *pat
     free(input);
 }
 
+/* Real decoder/endpoint ownership across both fixed FIFO wrap boundaries. */
+static void burst_queues(sl_video_pipeline *pipeline, const char *path) {
+    const sl_video_key key = {7, 1};
+    const sl_video_config config = {.width = 128, .height = 72};
+    IHS_FrameTracker *tracker = IHS_FrameTrackerCreate(key.session);
+    assert(tracker && IHS_FrameTrackerOpenEpoch(tracker, key.epoch));
+    assert(sl_video_open(pipeline, key, &config));
+    FILE *f = fopen(path, "rb");
+    assert(f && !fseek(f, 0, SEEK_END));
+    long size = ftell(f);
+    assert(size > 0 && size < 1024 * 1024);
+    rewind(f);
+    uint8_t *input = calloc(1, size + AV_INPUT_BUFFER_PADDING_SIZE);
+    assert(input && fread(input, 1, size, f) == (size_t)size);
+    fclose(f);
+    AVCodecParserContext *parser = av_parser_init(AV_CODEC_ID_H264);
+    AVCodecContext *context = avcodec_alloc_context3(NULL);
+    assert(parser && context);
+    uint8_t *first;
+    int bytes;
+    assert(av_parser_parse2(parser, context, &first, &bytes, input, size, AV_NOPTS_VALUE,
+                            AV_NOPTS_VALUE, 0) > 0 && bytes > 0);
+    const unsigned batches[] = {137, 256, 37};
+    unsigned last = 0;
+    IHS_TrackedFrame *stats = calloc(512, sizeof(*stats));
+    assert(stats);
+    for (unsigned batch = 0; batch < 3; ++batch) {
+        unsigned start = last + 1;
+        for (unsigned i = 0; i < batches[batch]; ++i) {
+            IHS_FrameReceive receive = {.firstReceiveUs = 1, .lastReceiveUs = 1};
+            IHS_FrameTicket *ticket;
+            assert(IHS_FrameTrackerBeginInput(tracker, key.epoch, ++last, &receive, &ticket) ==
+                   IHS_FrameBeginOK);
+            bool taken = false;
+            assert(sl_video_submit(pipeline, key, first, bytes, ticket, &taken, true, NULL, NULL,
+                                   NULL) == SL_VIDEO_SUBMIT_OK && taken);
+            IHS_FrameTicketRelease(ticket);
+        }
+        assert(sl_video_wait(pipeline) == 0);
+#if NSL_DIAGNOSTICS
+        sl_publication_snapshot history;
+        assert(sl_video_publications(pipeline, key, last - 1, &history));
+        assert(history.latest == last && history.pending == last && history.count == 1);
+        assert(history.items[0].seq == last);
+#endif
+        if (batch < 2) {
+            sl_video_selection selection;
+            assert(sl_video_select(pipeline, &selection) && selection.frame);
+            assert(IHS_FrameTicketIdentity(selection.ticket).frameId == last);
+            assert(selection.frame->publish_seq == last);
+            const IHS_FrameOutcome displayed = {.result = IHS_VideoFrameResultDisplayed,
+                                               .completionUs = selection.frame->decode_end_us,
+                                               .presentationSerial = batch + 1};
+            sl_video_selection_complete(&selection, &displayed);
+            sl_video_selection_release(&selection);
+        } else {
+            /* Close with both wrapped queues occupied: retire every ticket. */
+            sl_video_close(pipeline, key);
+        }
+        assert(sl_video_wait(pipeline) == -1);
+        size_t n = IHS_FrameTrackerCopyStats(tracker, stats, 512);
+        unsigned checked = 0;
+        for (size_t i = 0; i < n; ++i) {
+            unsigned id = stats[i].identity.frameId;
+            if (id < start || id > last)
+                continue;
+            assert(stats[i].statsComplete);
+            assert(stats[i].outcome.result == (batch == 2 ? IHS_VideoFrameResultDroppedReset :
+                id == last ? IHS_VideoFrameResultDisplayed : IHS_VideoFrameResultDroppedLate));
+            ++checked;
+        }
+        assert(checked == batches[batch]);
+    }
+    free(stats);
+    sl_video_stop(pipeline, key);
+    sl_video_reap(pipeline);
+    assert(sl_video_clean(pipeline));
+    IHS_FrameTrackerClose(tracker);
+    av_parser_close(parser);
+    avcodec_free_context(&context);
+    free(input);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 3);
 #if defined(__linux__)
@@ -388,6 +475,7 @@ int main(int argc, char **argv) {
 #endif
     sl_video_thaw(pipeline);
     corruption_and_recovery(pipeline, argv[2]);
+    burst_queues(pipeline, argv[2]);
     assert(sl_video_destroy(pipeline));
     return 0;
 }

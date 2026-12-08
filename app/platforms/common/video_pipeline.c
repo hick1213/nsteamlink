@@ -57,18 +57,18 @@ struct sl_video_pipeline {
     domain domains[DOMAIN_COUNT];
     sl_video_frame leases[LEASE_COUNT];
     sl_video_frame *pending[LEASE_COUNT];
-    unsigned pending_count;
+    unsigned pending_head, pending_count;
     sl_video_timing timing;
     input_job jobs[INPUT_JOB_COUNT];
-    unsigned job_count;
+    unsigned job_head, job_count;
     sl_video_frame *image;
     sl_video_key active;
     bool accepting;
     bool cancelled, frozen;
     sl_video_counters counters;
     uint64_t publish_seq;
-    sl_publication publications[SL_PUBLICATIONS];
 #if NSL_DIAGNOSTICS
+    sl_publication publications[SL_PUBLICATIONS];
     uint64_t last_publish_us, last_take_us, last_submit_us, published_since_take;
 #endif
 };
@@ -89,6 +89,14 @@ static uint64_t now_us(void) {
 static bool same(sl_video_key a, sl_video_key b) {
     return a.session == b.session && a.epoch == b.epoch;
 }
+/* Mailbox-owned fixed FIFOs: draining a burst must not shift the remaining
+ * jobs/leases on each removal while the decode producer waits for the lock. */
+static unsigned job_index(const sl_video_pipeline *p, unsigned offset) {
+    return (p->job_head + offset) % INPUT_JOB_COUNT;
+}
+static unsigned pending_index(const sl_video_pipeline *p, unsigned offset) {
+    return (p->pending_head + offset) % LEASE_COUNT;
+}
 /* Official Linux PutVideoFrame is after receive/error handling (§91–92).
  * A task owns this call's returned object, not an Android input-PTS lookup. */
 /* 1 admitted, 0 explicit local shutdown, -1 ownership/capacity failure. */
@@ -101,8 +109,10 @@ static int queue_task(sl_video_pipeline *p, domain *d, IHS_FrameTicket *ticket,
     bool cancelled = p->frozen && same(p->active,d->key);
     if (active) {
         if (hasTimestamp) sl_video_timing_update(&p->timing,timestamp,IHS_SessionPacketTimestamp(),false);
-        p->jobs[p->job_count++] = (input_job){ticket,d->key,serial,timestamp,hasTimestamp,placeholder,
-                                             placeholder ? p->publish_seq : outputSeq};
+        p->jobs[job_index(p, p->job_count)] = (input_job){
+            ticket, d->key, serial, timestamp, hasTimestamp, placeholder,
+            placeholder ? p->publish_seq : outputSeq};
+        ++p->job_count;
     }
     pthread_mutex_unlock(&p->mailbox);
     if (!active) IHS_FrameTicketRelease(ticket);
@@ -453,15 +463,15 @@ bool sl_video_has_hardware_context(sl_video_pipeline *p, sl_video_key key) {
 /* Caller holds mailbox. References leave the lock before SDK/unref work. */
 static sl_video_frame *pop_pending(sl_video_pipeline *p) {
     if (!p->pending_count) return NULL;
-    sl_video_frame *frame = p->pending[0];
+    sl_video_frame *frame = p->pending[p->pending_head];
+    p->pending_head = pending_index(p, 1);
     --p->pending_count;
-    memmove(p->pending, p->pending + 1, p->pending_count * sizeof(*p->pending));
     return frame;
 }
 static input_job pop_job(sl_video_pipeline *p) {
-    input_job job = p->jobs[0];
+    input_job job = p->jobs[p->job_head];
+    p->job_head = job_index(p, 1);
     --p->job_count;
-    memmove(p->jobs,p->jobs+1,p->job_count*sizeof(*p->jobs));
     return job;
 }
 static void retire_jobs(input_job *jobs, unsigned count, IHS_VideoFrameResult result) {
@@ -594,10 +604,10 @@ static bool publish(sl_video_pipeline *p, domain *d, uint64_t *output_seq) {
     if (accepted) {
         frame->publish_seq = ++p->publish_seq;
         if (output_seq) *output_seq = frame->publish_seq;
-        p->publications[frame->publish_seq % SL_PUBLICATIONS] =
-            (sl_publication){frame->publish_seq, now_us()};
 #if NSL_DIAGNOSTICS
         uint64_t stamp = now_us();
+        p->publications[frame->publish_seq % SL_PUBLICATIONS] =
+            (sl_publication){frame->publish_seq, stamp};
         if (p->last_publish_us) {
             uint64_t gap = stamp - p->last_publish_us;
             p->counters.publish_short += gap < 8000;
@@ -609,7 +619,8 @@ static bool publish(sl_video_pipeline *p, domain *d, uint64_t *output_seq) {
         ++p->published_since_take;
 #endif
         assert(p->pending_count < LEASE_COUNT);
-        p->pending[p->pending_count++] = frame;
+        p->pending[pending_index(p, p->pending_count)] = frame;
+        ++p->pending_count;
         if (p->counters.decoded != UINT32_MAX)
             ++p->counters.decoded;
         uint64_t elapsed = frame->decode_end_us - frame->decode_begin_us;
@@ -813,7 +824,7 @@ bool sl_video_flush(sl_video_pipeline *p, sl_video_key key) {
 }
 int32_t sl_video_wait(sl_video_pipeline *p) {
     pthread_mutex_lock(&p->mailbox);
-    input_job *head = p->job_count ? &p->jobs[0] : NULL;
+    input_job *head = p->job_count ? &p->jobs[p->job_head] : NULL;
     int32_t wait = head ? (head->has_timestamp ?
         sl_video_timing_wait(&p->timing,head->media_timestamp,IHS_SessionPacketTimestamp()) : 0) : -1;
     pthread_mutex_unlock(&p->mailbox);
@@ -845,14 +856,14 @@ bool sl_video_select(sl_video_pipeline *p, sl_video_selection *out) {
     if (!p->accepting) goto done;
     uint32_t now=IHS_SessionPacketTimestamp();
     while (p->job_count) {
-        input_job *head=&p->jobs[0];
+        input_job *head = &p->jobs[p->job_head];
         if (head->has_timestamp && !sl_video_timing_ready(&p->timing,head->media_timestamp,now)) break;
         if (selected.ticket) skipped[count++]=selected;
         selected=pop_job(p);
     }
     if (!selected.ticket) goto done;
     sl_video_frame *chosen=NULL;
-    while (p->pending_count && p->pending[0]->publish_seq <= selected.output_seq) {
+    while (p->pending_count && p->pending[p->pending_head]->publish_seq <= selected.output_seq) {
         sl_video_frame *frame=pop_pending(p);
         if (!selected.placeholder && frame->publish_seq==selected.output_seq) chosen=frame;
         else discarded[discardedCount++]=frame;
@@ -892,7 +903,7 @@ sl_video_frame *sl_video_take(sl_video_pipeline *p) {
 #endif
     uint32_t now = IHS_SessionPacketTimestamp();
     while (p->pending_count) {
-        sl_video_frame *head = p->pending[0];
+        sl_video_frame *head = p->pending[p->pending_head];
         if (head->has_media_timestamp &&
             !sl_video_timing_ready(&p->timing, head->media_timestamp, now)) break;
         if (frame) discarded[count++] = frame;
@@ -1016,13 +1027,15 @@ bool sl_video_read_counters(sl_video_pipeline *p, sl_video_key key, sl_video_cou
 
 bool sl_video_publications(sl_video_pipeline *p, sl_video_key previous, uint64_t after,
                            sl_publication_snapshot *out) {
+#if NSL_DIAGNOSTICS
     if (!p) return false;
     pthread_mutex_lock(&p->mailbox);
     bool active = p->accepting;
     if (active) {
         out->key = p->active;
         out->latest = p->publish_seq;
-        out->pending = p->pending_count ? p->pending[p->pending_count - 1]->publish_seq : 0;
+        out->pending = p->pending_count ?
+            p->pending[pending_index(p, p->pending_count - 1)]->publish_seq : 0;
         out->count = 0; out->overflow = false;
         if (!same(previous, p->active)) after = 0;
         if (after > p->publish_seq) after = 0;
@@ -1037,4 +1050,11 @@ bool sl_video_publications(sl_video_pipeline *p, sl_video_key previous, uint64_t
     }
     pthread_mutex_unlock(&p->mailbox);
     return active;
+#else
+    (void)p;
+    (void)previous;
+    (void)after;
+    (void)out;
+    return false;
+#endif
 }

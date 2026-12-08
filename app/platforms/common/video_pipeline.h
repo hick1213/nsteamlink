@@ -117,7 +117,8 @@ typedef struct sl_video_counters {
 } sl_video_counters;
 bool sl_video_read_counters(sl_video_pipeline *, sl_video_key, sl_video_counters *);
 
-/* Product scheduling metadata, no frame references. Reader cursor is per epoch. */
+/* Diagnostic publication history, no frame references. Reader cursor is per
+ * epoch. The release build does not collect history and returns false. */
 #define SL_PUBLICATIONS 128
 #define SL_PUBLICATION_READ 16
 typedef struct sl_publication { uint64_t seq, us; } sl_publication;
