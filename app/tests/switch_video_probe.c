@@ -148,17 +148,22 @@ static bool ui_oracle(sl_gfx *gfx) {
     sl_gfx_texture *rgba = sl_gfx_create_texture(gfx, SL_GFX_RGBA8, SL_GFX_STATIC, 1, 1);
     enter("ui-create-glyph");
     sl_gfx_texture *glyph = sl_gfx_create_texture(gfx, SL_GFX_R8, SL_GFX_STATIC, 64, 64);
+    sl_gfx_texture *glyph2 = sl_gfx_create_texture(gfx, SL_GFX_R8, SL_GFX_STATIC, 64, 64);
     enter("ui-create-target");
     sl_gfx_texture *target = sl_gfx_create_texture(gfx, SL_GFX_RGBA8, SL_GFX_TARGET, 64, 64);
     bool ok = false;
     unsigned char red[4] = {255, 0, 0, 128}, alpha[64 * 64];
     memset(alpha, 128, sizeof(alpha));
     enter("ui-upload");
-    if (!rgba || !glyph || !target || sl_gfx_upload(rgba, NULL, red, 4) ||
+    if (!rgba || !glyph || !glyph2 || !target || sl_gfx_upload(rgba, NULL, red, 4) ||
         sl_gfx_upload(glyph, NULL, alpha, 64))
+        goto cleanup;
+    memset(alpha, 64, sizeof(alpha));
+    if (sl_gfx_upload(glyph2, NULL, alpha, 64))
         goto cleanup;
     sl_gfx_texture_blend(rgba, SL_GFX_BLEND_ALPHA);
     sl_gfx_texture_blend(glyph, SL_GFX_BLEND_ALPHA);
+    sl_gfx_texture_blend(glyph2, SL_GFX_BLEND_ALPHA);
     sl_gfx_texture_blend(target, SL_GFX_BLEND_ALPHA);
     sl_gfx_texture_alpha(target, 128);
     enter("ui-begin");
@@ -173,13 +178,29 @@ static bool ui_oracle(sl_gfx *gfx) {
     sl_gfx_copy(gfx, rgba, NULL, &(sl_gfx_rect){0, 0, 64, 64});
     enter("ui-bind-output");
     sl_gfx_target(gfx, NULL);
+    /* A clear must override the previous draw's scissor, without changing
+     * the logical clip used by the next draw. Exercise blend transitions in
+     * the same pass as well as the target/pass switch above. */
+    sl_gfx_draw_blend(gfx, SL_GFX_BLEND_NONE);
+    sl_gfx_draw_color(gfx, 255, 0, 0, 255);
+    sl_gfx_clear(gfx);
+    sl_gfx_clip(gfx, &(sl_gfx_rect){200, 128, 16, 16});
+    sl_gfx_draw_color(gfx, 0, 255, 0, 255);
+    sl_gfx_fill(gfx, &(sl_gfx_rect){192, 120, 32, 32});
     sl_gfx_draw_color(gfx, 0, 0, 0, 255);
     enter("ui-clear-output");
     sl_gfx_clear(gfx);
+    sl_gfx_draw_color(gfx, 0, 0, 255, 255);
+    sl_gfx_fill(gfx, &(sl_gfx_rect){192, 120, 32, 32});
+    sl_gfx_draw_blend(gfx, SL_GFX_BLEND_ALPHA);
+    sl_gfx_draw_color(gfx, 255, 0, 0, 128);
+    sl_gfx_fill(gfx, &(sl_gfx_rect){192, 120, 32, 32});
+    sl_gfx_clip(gfx, NULL);
     enter("ui-draw-target");
     sl_gfx_copy(gfx, target, NULL, &(sl_gfx_rect){0, 0, 64, 64});
     enter("ui-draw-glyph");
     sl_gfx_copy(gfx, glyph, NULL, &(sl_gfx_rect){64, 0, 64, 64});
+    sl_gfx_copy(gfx, glyph2, NULL, &(sl_gfx_rect){128, 0, 64, 64});
     sl_gfx_draw_color(gfx, 0, 255, 0, 255);
     enter("ui-draw-solid");
     sl_gfx_fill(gfx, &(sl_gfx_rect){0, 128, 16, 16});
@@ -191,15 +212,20 @@ static bool ui_oracle(sl_gfx *gfx) {
     rgba = NULL;
     sl_gfx_destroy_texture(glyph);
     glyph = NULL;
+    sl_gfx_destroy_texture(glyph2);
+    glyph2 = NULL;
     sl_gfx_destroy_texture(target);
     target = NULL;
     enter("ui-drain-readback");
     ok = drain(gfx) && sl_gfx_readback(gfx, NULL, readback, PIXELS, 1280 * 4) &&
          (near_pixel(16, 16, 64, 0, 0) & near_pixel(80, 16, 128, 128, 128) &
+          near_pixel(144, 16, 64, 64, 64) & near_pixel(208, 136, 128, 0, 127) &
+          near_pixel(196, 124, 0, 0, 0) & near_pixel(220, 136, 0, 0, 0) &
           near_pixel(8, 136, 0, 255, 0) & near_pixel(8, 583, 0, 0, 0));
 cleanup:
     sl_gfx_destroy_texture(rgba);
     sl_gfx_destroy_texture(glyph);
+    sl_gfx_destroy_texture(glyph2);
     sl_gfx_destroy_texture(target);
     trace("UI alpha/atlas/origin/lifetime=%s\n", ok ? "PASS" : "FAIL");
     return ok;

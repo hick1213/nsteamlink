@@ -1,4 +1,5 @@
 #include "gfx_backend.h"
+#include "draw_state_cache.h"
 #include "video_surface.h"
 #include <deko3d.h>
 #include <math.h>
@@ -80,7 +81,9 @@ typedef struct batch {
     DkMemBlock command_memory, data, readback;
     /* WaitFence records a pointer consumed later by QueueSubmitCommands. */
     DkFence fence, available;
-    unsigned quads, descriptors;
+    unsigned quads;
+    sl_draw_descriptor_cache descriptors;
+    sl_draw_state_cache draw_state;
     bool readback_recorded;
     unsigned readback_width, readback_height;
 #if NSL_DIAGNOSTICS
@@ -120,6 +123,7 @@ struct sl_gfx {
     sl_gfx_blend blend;
     sl_gfx_texture *target;
     DkMemBlock atlas[2];
+    DkImage atlas_images[2]; /* immutable full-page views, cells own only their UVs */
     bool atlas_used[2][256];
     pool_group groups[2], *current_group;
     image_version *software[3][2];
@@ -210,6 +214,15 @@ static image_version *create_glyph(sl_gfx *g, unsigned width, unsigned height) {
             if (!g->atlas[page])
                 return NULL;
             g->ui_bytes += 4u * 1024u * 1024u;
+            DkImageLayoutMaker maker;
+            dkImageLayoutMakerDefaults(&maker, g->device);
+            maker.format = DkImageFormat_R8_Unorm;
+            maker.dimensions[0] = maker.dimensions[1] = 2048;
+            maker.flags = DkImageFlags_PitchLinear;
+            maker.pitchStride = 2048;
+            DkImageLayout layout;
+            dkImageLayoutInitialize(&layout, &maker);
+            dkImageInitialize(&g->atlas_images[page], &layout, g->atlas[page], 0);
         }
         for (unsigned slot = 0; slot < 256; ++slot)
             if (!g->atlas_used[page][slot]) {
@@ -230,15 +243,6 @@ static image_version *create_glyph(sl_gfx *g, unsigned width, unsigned height) {
                 unsigned char *cpu = dkMemBlockGetCpuAddr(v->memory);
                 for (unsigned y = v->y - 1; y < v->y + 127; ++y)
                     memset(cpu + (size_t)y * 2048 + v->x - 1, 0, 128);
-                DkImageLayoutMaker maker;
-                dkImageLayoutMakerDefaults(&maker, g->device);
-                maker.format = DkImageFormat_R8_Unorm;
-                maker.dimensions[0] = maker.dimensions[1] = 2048;
-                maker.flags = DkImageFlags_PitchLinear;
-                maker.pitchStride = 2048;
-                DkImageLayout layout;
-                dkImageLayoutInitialize(&layout, &maker);
-                dkImageInitialize(&v->image, &layout, v->memory, 0);
                 sl_resource_init(&v->ref, free_image, v);
                 g->atlas_used[page][slot] = true;
                 return v;
@@ -433,6 +437,9 @@ static void bind_target(sl_gfx *g, const DkImage *image) {
     dkImageViewDefaults(&view, image);
     dkCmdBufBarrier(g->recording->commands, DkBarrier_Primitives, DkInvalidateFlags_Image);
     dkCmdBufBindRenderTarget(g->recording->commands, &view, NULL);
+    /* New pass (including the first pass of every batch): never assume
+     * another attachment or a previous command list left compatible state. */
+    sl_draw_state_reset(&g->recording->draw_state);
 }
 sl_gfx_result sl_gfx_begin(sl_gfx *g) {
 #if NSL_DIAGNOSTICS
@@ -470,7 +477,8 @@ sl_gfx_result sl_gfx_begin(sl_gfx *g) {
         g->failed = true;
         return SL_GFX_ERROR;
     }
-    b->quads = b->descriptors = 0;
+    b->quads = 0;
+    sl_draw_descriptors_reset(&b->descriptors);
     b->readback_recorded = false;
     dkCmdBufClear(b->commands);
     dkCmdBufAddMemory(b->commands, b->command_memory, 0, COMMAND_BYTES);
@@ -752,6 +760,14 @@ int sl_gfx_draw_blend(sl_gfx *g, sl_gfx_blend b) {
     g->blend = b;
     return 0;
 }
+static void apply_raster_state(batch *b, const DkViewport *viewport, const DkScissor *scissor) {
+    if (sl_draw_state_viewport(&b->draw_state, viewport->x, viewport->y,
+                               viewport->width, viewport->height))
+        dkCmdBufSetViewports(b->commands, 0, viewport, 1);
+    if (sl_draw_state_scissor(&b->draw_state, scissor->x, scissor->y,
+                              scissor->width, scissor->height))
+        dkCmdBufSetScissors(b->commands, 0, scissor, 1);
+}
 int sl_gfx_clear(sl_gfx *g) {
     if (!g->recording)
         return -1;
@@ -760,8 +776,7 @@ int sl_gfx_clear(sl_gfx *g) {
     unsigned height = g->target ? g->target->height : g->output_height;
     DkViewport viewport = {0, 0, (float)width, (float)height, 0, 1};
     DkScissor scissor = {0, 0, width, height};
-    dkCmdBufSetViewports(g->recording->commands, 0, &viewport, 1);
-    dkCmdBufSetScissors(g->recording->commands, 0, &scissor, 1);
+    apply_raster_state(g->recording, &viewport, &scissor);
     sl_gfx_color c = g->color;
     dkCmdBufClearColorFloat(g->recording->commands, 0, DkColorMask_RGBA, c.r / 255.f, c.g / 255.f,
                             c.b / 255.f, c.a / 255.f);
@@ -772,11 +787,11 @@ static bool draw_quad(sl_gfx *g, params *p, const DkImage *first, const DkImage 
     batch *b = g->recording;
     if (!b)
         return false;
-    if (b->quads >= QUADS || b->descriptors + 2 > DESCRIPTORS) {
+    if (b->quads >= QUADS || b->descriptors.count + 2 > DESCRIPTORS) {
         if (g->diagnostic && !g->failed) {
             char line[96];
             snprintf(line, sizeof(line), "deko frame limit reached: quads=%u descriptors=%u",
-                     (unsigned)b->quads, (unsigned)b->descriptors);
+                     b->quads, b->descriptors.count);
             g->diagnostic(line);
         }
         g->failed = true;
@@ -799,17 +814,21 @@ static bool draw_quad(sl_gfx *g, params *p, const DkImage *first, const DkImage 
     unsigned left = (unsigned)floorf(bounds.x * sx), top = (unsigned)floorf(bounds.y * sy);
     DkScissor scissor = {left, top, (unsigned)ceilf((bounds.x + bounds.w) * sx) - left,
                          (unsigned)ceilf((bounds.y + bounds.h) * sy) - top};
-    dkCmdBufSetViewports(b->commands, 0, &viewport, 1);
-    dkCmdBufSetScissors(b->commands, 0, &scissor, 1);
-    DkColorState color;
-    dkColorStateDefaults(&color);
-    dkColorStateSetBlendEnable(&color, 0, blend == SL_GFX_BLEND_ALPHA);
-    dkCmdBufBindColorState(b->commands, &color);
-    DkBlendState state;
-    dkBlendStateDefaults(&state);
-    dkBlendStateSetFactors(&state, DkBlendFactor_One, DkBlendFactor_InvSrcAlpha, DkBlendFactor_One,
-                           DkBlendFactor_InvSrcAlpha);
-    dkCmdBufBindBlendStates(b->commands, 0, &state, 1);
+    apply_raster_state(b, &viewport, &scissor);
+    bool first_blend = !b->draw_state.blend_valid;
+    if (sl_draw_state_blend(&b->draw_state, blend == SL_GFX_BLEND_ALPHA)) {
+        DkColorState color;
+        dkColorStateDefaults(&color);
+        dkColorStateSetBlendEnable(&color, 0, blend == SL_GFX_BLEND_ALPHA);
+        dkCmdBufBindColorState(b->commands, &color);
+    }
+    if (first_blend) {
+        DkBlendState state;
+        dkBlendStateDefaults(&state);
+        dkBlendStateSetFactors(&state, DkBlendFactor_One, DkBlendFactor_InvSrcAlpha,
+                               DkBlendFactor_One, DkBlendFactor_InvSrcAlpha);
+        dkCmdBufBindBlendStates(b->commands, 0, &state, 1);
+    }
     unsigned char *cpu = dkMemBlockGetCpuAddr(b->data);
     p->viewport[0] = g->viewport.w;
     p->viewport[1] = g->viewport.h;
@@ -818,16 +837,27 @@ static bool draw_quad(sl_gfx *g, params *p, const DkImage *first, const DkImage 
     dkCmdBufBindUniformBuffer(b->commands, DkStage_Vertex, 0, address, 256);
     dkCmdBufBindUniformBuffer(b->commands, DkStage_Fragment, 0, address, 256);
     const DkImage *images[2] = {first, second ? second : first};
-    if (first)
-        for (unsigned i = 0; i < 2; ++i) {
-            DkImageView view;
-            dkImageViewDefaults(&view, images[i]);
-            dkImageDescriptorInitialize(
-                (void *)(cpu + DESCRIPTOR_OFFSET + b->descriptors * sizeof(DkImageDescriptor)),
-                &view, false, false);
-            dkCmdBufBindTexture(b->commands, DkStage_Fragment, i,
-                                dkMakeTextureHandle(b->descriptors++, 0));
+    if (first) {
+        unsigned page = first == &g->atlas_images[0] ? 0u :
+                        first == &g->atlas_images[1] ? 1u : 2u;
+        sl_draw_descriptor_plan plan;
+        if (!sl_draw_descriptors_reserve(&b->descriptors, DESCRIPTORS, page,
+                                         second && second != first, &plan)) {
+            g->failed = true;
+            return false;
         }
+        for (unsigned i = 0; i < 2; ++i) {
+            if (plan.write[i]) {
+                DkImageView view;
+                dkImageViewDefaults(&view, images[i]);
+                dkImageDescriptorInitialize(
+                    (void *)(cpu + DESCRIPTOR_OFFSET + plan.index[i] * sizeof(DkImageDescriptor)),
+                    &view, false, false);
+            }
+            dkCmdBufBindTexture(b->commands, DkStage_Fragment, i,
+                                dkMakeTextureHandle(plan.index[i], 0));
+        }
+    }
     dkCmdBufBarrier(b->commands, DkBarrier_None,
                     DkInvalidateFlags_Image | DkInvalidateFlags_Descriptors |
                         DkInvalidateFlags_Shader);
@@ -895,7 +925,8 @@ int sl_gfx_copy_f(sl_gfx *g, sl_gfx_texture *t, const sl_gfx_rect *source,
         p.uvrect[2] = (source ? source->w : (int)v->width) / 2048.f;
         p.uvrect[3] = (source ? source->h : (int)v->height) / 2048.f;
     }
-    return draw_quad(g, &p, &v->image, NULL, t->blend) ? 0 : -1;
+    const DkImage *image = v->atlas ? &g->atlas_images[v->atlas_page] : &v->image;
+    return draw_quad(g, &p, image, NULL, t->blend) ? 0 : -1;
 }
 int sl_gfx_copy(sl_gfx *g, sl_gfx_texture *t, const sl_gfx_rect *src, const sl_gfx_rect *dst) {
     sl_gfx_frect d = dst ? (sl_gfx_frect){dst->x, dst->y, dst->w, dst->h} : (sl_gfx_frect){0};
