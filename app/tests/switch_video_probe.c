@@ -478,13 +478,15 @@ static bool color_oracle(sl_gfx *gfx) {
     unsigned id = 0;
     if (!tracker || !pixels || !IHS_FrameTrackerOpenEpoch(tracker, 1))
         goto cleanup;
-    for (unsigned planar = 0; planar < 2; ++planar) {
+    const enum AVPixelFormat formats[] = {AV_PIX_FMT_NV12, AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUVJ420P};
+    for (unsigned format = 0; format < 3; ++format) {
+        bool planar = format != 0;
         av_frame_unref(pixels);
-        pixels->format = planar ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_NV12;
+        pixels->format = formats[format];
         pixels->width = pixels->height = 16;
         if (av_frame_get_buffer(pixels, 32) < 0)
             goto cleanup;
-        for (unsigned full = 0; full < 2; ++full)
+        for (unsigned full = format == 2 ? 1u : 0u; full < 2; ++full)
             for (unsigned bt709 = 0; bt709 < 2; ++bt709)
                 for (unsigned tone = 0; tone < 3; ++tone) {
                     unsigned y = tone == 0 ? (full ? 0 : 16) : (full ? 255 : 235);
@@ -495,7 +497,8 @@ static bool color_oracle(sl_gfx *gfx) {
                         v = full ? 255 : 240;
                     }
                     pixels->colorspace = bt709 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
-                    pixels->color_range = full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+                    pixels->color_range = format == 2 ? AVCOL_RANGE_UNSPECIFIED :
+                        full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
                     pixels->chroma_location = AVCHROMA_LOC_LEFT;
                     for (unsigned row = 0; row < 16; ++row)
                         memset(pixels->data[0] + row * pixels->linesize[0], y, 16);
@@ -527,7 +530,7 @@ static bool color_oracle(sl_gfx *gfx) {
                     sl_resource_release(&frame.ref);
                     if (!matches) {
                         trace("COLOR format=%s full=%u bt709=%u tone=%u result=FAIL",
-                              planar ? "IYUV" : "NV12", full, bt709, tone);
+                              format == 2 ? "YUVJ420P" : planar ? "IYUV" : "NV12", full, bt709, tone);
                         goto cleanup;
                     }
                 }

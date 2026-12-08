@@ -1,5 +1,6 @@
 #include "gfx_backend.h"
 #include "draw_state_cache.h"
+#include "software_video_upload.h"
 #include "video_surface.h"
 #include <deko3d.h>
 #include <math.h>
@@ -1094,7 +1095,7 @@ fail:
     return NULL;
 }
 static bool yuv_params(const AVFrame *f, params *p, unsigned pitch, unsigned height) {
-    bool full = f->color_range == AVCOL_RANGE_JPEG;
+    bool full = sl_sw_video_full_range(f);
     bool bt709 = f->colorspace == AVCOL_SPC_BT709 ||
                  (f->colorspace == AVCOL_SPC_UNSPECIFIED && f->width >= 1280);
     if (f->colorspace != AVCOL_SPC_BT709 && f->colorspace != AVCOL_SPC_UNSPECIFIED &&
@@ -1130,11 +1131,7 @@ static bool yuv_params(const AVFrame *f, params *p, unsigned pitch, unsigned hei
 }
 static bool software_video(sl_gfx *g, sl_video_frame *frame, params *p) {
     const AVFrame *f = frame->pixels;
-    if ((f->format != AV_PIX_FMT_NV12 && f->format != AV_PIX_FMT_YUV420P) || f->width <= 0 ||
-        f->height <= 0 || f->width > 1920 || f->height > 1080 || (f->width & 1) ||
-        (f->height & 1) || f->linesize[0] < f->width ||
-        f->linesize[1] < (f->format == AV_PIX_FMT_NV12 ? f->width : f->width / 2) ||
-        (f->format == AV_PIX_FMT_YUV420P && f->linesize[2] < f->width / 2))
+    if (!sl_sw_video_valid(f))
         return false;
     if (!yuv_params(f, p, f->width, f->height))
         return false;
@@ -1168,17 +1165,7 @@ static bool software_video(sl_gfx *g, sl_video_frame *frame, params *p) {
                     sl_resource_release(&v->ref);
                 v = g->software[slot][plane] = next;
             }
-            unsigned char *data = dkMemBlockGetCpuAddr(v->memory);
-            for (unsigned row = 0; row < height; ++row) {
-                unsigned char *dst = data + (size_t)row * v->pitch;
-                if (plane && f->format == AV_PIX_FMT_YUV420P) {
-                    for (unsigned x = 0; x < width; ++x) {
-                        dst[2 * x] = f->data[1][(size_t)row * f->linesize[1] + x];
-                        dst[2 * x + 1] = f->data[2][(size_t)row * f->linesize[2] + x];
-                    }
-                } else
-                    memcpy(dst, f->data[plane] + (size_t)row * f->linesize[plane], f->width);
-            }
+            sl_sw_video_upload_plane(f, plane, dkMemBlockGetCpuAddr(v->memory), v->pitch);
         }
     }
     for (unsigned plane = 0; plane < 2; ++plane)
