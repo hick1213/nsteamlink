@@ -1,5 +1,6 @@
 #include "media.h"
 #include "audio_jitter.h"
+#include "audio_pcm.h"
 #include "audio_recovery.h"
 #include "player_owner.h"
 #include "input/guide_pulse.h"
@@ -382,21 +383,23 @@ static void ffmpeg_log_callback(void *ptr, int level, const char *fmt, va_list v
  * boundary, not an invented jitter/packet recovery rule. */
 static void audio_device_callback(void *unused, Uint8 *bytes, int length) {
     (void)unused;
-    memset(bytes, 0, (size_t)length);
-    int frames = length / (audio_channels * (int)sizeof(int16_t));
-    if (frames > SL_AUDIO_JITTER_CAPACITY)
+    if (length <= 0)
         return;
+    if (audio_channels < 1 || audio_channels > 2) {
+        memset(bytes, 0, (size_t)length);
+        return;
+    }
+    int frames = length / (audio_channels * (int)sizeof(int16_t));
+    if (frames > SL_AUDIO_JITTER_CAPACITY) {
+        memset(bytes, 0, (size_t)length);
+        return;
+    }
     pthread_mutex_lock(&audio_jitter_lock);
     int got = sl_audio_jitter_pop(&audio_jitter, audio_output_buf, frames);
     pthread_mutex_unlock(&audio_jitter_lock);
-    int16_t *out = (int16_t *)bytes;
-    if (!atomic_load(&muted)) {
-        for (int i = 0; i < got * audio_channels; ++i) {
-            float v = audio_output_buf[i] * 32768.0f;
-            out[i] = v >= 32767.0f ? 32767 : v <= -32768.0f ? -32768 : (int16_t)lrintf(v);
-        }
-    }
-    sl_audio_mix(out, frames, audio_frequency, audio_channels);
+    size_t samples = atomic_load(&muted) ? 0 : (size_t)got * audio_channels;
+    sl_audio_write_s16(bytes, (size_t)length, audio_output_buf, samples);
+    sl_audio_mix((int16_t *)bytes, frames, audio_frequency, audio_channels);
 }
 
 static uint32_t audio_queued_bytes_locked(void) {
